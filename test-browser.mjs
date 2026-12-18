@@ -1,0 +1,61 @@
+import {chromium} from 'playwright';
+import {mkdir} from 'node:fs/promises';
+import {pathToFileURL} from 'node:url';
+import {resolve} from 'node:path';
+import assert from 'node:assert/strict';
+await mkdir('.check',{recursive:true});
+const browser=await chromium.launch({args:['--enable-unsafe-swiftshader']});
+try{
+ const page=await browser.newPage({viewport:{width:1180,height:712}});
+ const errors=[];
+ page.on('pageerror',e=>{errors.push(e);console.log(e)});
+ page.on('console',m=>{if(m.type()==='error')errors.push(m.text())});
+ page.on('request',req=>{if(!req.url().startsWith('file:'))errors.push(req.url().slice(0,120))});
+ const shot=async file=>{await page.screenshot({path:'.check/'+file+'.jpg',quality:95});console.log(file,await page.locator('#phase').textContent())};
+ const wait=selector=>page.waitForSelector(selector,{timeout:125000});
+ const stage=name=>wait('#app[data-phase="'+name+'"]');
+ await page.goto(pathToFileURL(resolve('index.html')).href);
+ await wait('#loading.ready');await page.waitForTimeout(550);await shot('cover');
+ assert.equal(await page.getAttribute('[data-height="600"]','aria-pressed'),'true');
+ for(const name of ['#auto','#storm']){
+   await page.click(name);assert.equal(await page.getAttribute(name,'aria-checked'),'false');
+   await page.click(name);assert.equal(await page.getAttribute(name,'aria-checked'),'true');
+ }
+ await page.click('#sound');assert.equal(await page.getAttribute('#sound','title'),'开启声音');
+ await page.click('#sound');await page.click('#help');await page.click('#continue');
+ await page.evaluate(()=>{
+   const a=document.getElementById('app');
+   window.seen=[];
+   new MutationObserver(()=>window.seen.push(a.dataset.phase)).observe(a,{attributes:true,attributeFilter:['data-phase']});
+ });
+ await page.click('#start');await stage('lift');await page.waitForTimeout(1400);await shot('boarding');
+ await page.keyboard.press('p');await wait('#paused');
+ const alt=await page.textContent('#alt');await page.waitForTimeout(550);assert.equal(await page.textContent('#alt'),alt);
+ await page.keyboard.press('p');
+ await page.waitForFunction(()=>Number(document.querySelector('#alt').textContent)>310,null,{timeout:120000});
+ await shot('skyline');
+ await stage('hold');await shot('tower600');
+ await stage('drop');await page.waitForFunction(()=>Number(document.querySelector('#kph').textContent)>280,null,{timeout:50000});
+ await shot('dive600');
+ await stage('rebound');await stage('drop');await stage('finish');await shot('result600');
+ assert.equal(await page.textContent('#finalAlt'),'600');
+ assert.equal(await page.textContent('#finalSpeed'),'332');
+ const phases=await page.evaluate(()=>window.seen);
+ console.log('phases',phases);
+ for(const s of ['slip','hang','tilt','rebound','bounce'])assert(phases.includes(s));
+ assert.equal(phases.filter(x=>x==='drop').length,2);
+ await page.click('#again');await wait('#pause');await page.click('#pause');await page.click('#home');
+ console.log('replay passed');
+ await page.reload();await wait('#loading.ready');assert.match(await page.textContent('#best'),/600/);
+ await page.setViewportSize({width:390,height:844});
+ await page.click('[data-height="30"]');await page.click('#storm');await shot('portrait');
+ await page.click('#start');await wait('#drop');await shot('phone30');
+ await page.click('#return');await wait('#start');assert.match(await page.textContent('#best'),/600/);
+ console.log('gentle descent passed');
+ await page.setViewportSize({width:900,height:550});
+ await page.click('[data-height="300"]');await page.click('#auto');await page.keyboard.press('Space');
+ await wait('#drop');await page.waitForTimeout(800);await shot('tower300');await page.keyboard.press('Space');
+ await wait('#again');await shot('result300');await page.click('#home');
+ await page.reload();await wait('#loading.ready');assert.match(await page.textContent('#best'),/600/);
+ console.log('record',await page.textContent('#best'));assert.deepEqual(errors,[]);
+}finally{await browser.close()}

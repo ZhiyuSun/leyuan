@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#16202c">
+<title>高空跳楼机 600 m · 胆小鬼乐园</title>
+<style>/*STYLE*/</style>
+</head>
+<body>
+<svg id="icons" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+ <defs>
+  <symbol id="emblem" viewBox="0 0 40 40">
+   <g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M5 32h30M9 27V17a11 11 0 0 1 22 0v10M14 26v-9a6 6 0 0 1 12 0v9"/>
+    <path d="M17 22l3 4 3-4m-3-6v9" stroke="#ffb852"/>
+   </g>
+  </symbol>
+  <symbol id="sound-on" viewBox="0 0 24 24"><path d="M11 4 5.5 9H2.8v6h2.7l5.5 5z" fill="currentColor"/><path d="M15.5 8a5.6 5.6 0 0 1 0 8M18.8 4.6a10 10 0 0 1 0 14.8"/></symbol>
+  <symbol id="sound-off" viewBox="0 0 24 24"><path d="M11 4 5.5 9H2.8v6h2.7l5.5 5z" fill="currentColor"/><path d="m16 9 6 6m-6 0 6-6"/></symbol>
+  <symbol id="expand" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5M9 20H4v-5"/></symbol>
+  <symbol id="shrink" viewBox="0 0 24 24"><path d="M9 4v5H4m16 0h-5V4m0 16v-5h5M4 15h5v5"/></symbol>
+  <symbol id="question" viewBox="0 0 24 24"><path d="M7.5 8a4.5 4 0 1 1 7.1 3.2Q12 12.5 12 15" stroke-width="2.8"/><circle fill="currentColor" cx="12" cy="19.5" r=".9"/></symbol>
+  <symbol id="play" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M5 4.7Q5 .9 8.6 2.8l12 7.1q3.6 2.1 0 4.2l-12 7.1Q5 23.1 5 19.3z"/></symbol>
+  <symbol id="pause-symbol" viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke-width="5"/></symbol>
+  <symbol id="phones" viewBox="0 0 24 24"><path d="M3 15v-3a9 9 0 0 1 18 0v3"/><rect x="2" y="12" width="5" height="9" rx="2"/><rect x="17" y="12" width="5" height="9" rx="2"/></symbol>
+  <symbol id="mouse" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="7"/><path d="M12 6v4"/></symbol>
+  <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+  <symbol id="trophy" viewBox="0 0 24 24"><path d="M6 3h12v5q0 8-6 8T6 8ZM6 5H2q0 7 5 7m11-7h4q0 7-5 7m-5 4v5m-5 0h10"/></symbol>
+  <symbol id="replay" viewBox="0 0 24 24"><path d="M3 4v6h6M3.2 10a9 9 0 1 1 1 7"/></symbol>
+  <symbol id="fall" viewBox="0 0 24 24"><path d="M5 5l7 6 7-6M5 13l7 6 7-6" stroke-width="3"/></symbol>
+  <symbol id="target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4"/></symbol>
+ </defs>
+</svg>
+<canvas id="world" aria-label="日落时分的海滨乐园，拖动可转头"></canvas>
+<div id="vignette"></div>
+<main id="app">
+  <header>
+    <div class="brand"><svg><use href="#emblem"/></svg>胆小鬼乐园</div>
+    <div class="tools">
+      <button class="circle" id="sound" aria-label="关闭声音" title="关闭声音"><svg><use href="#sound-on"/></svg></button>
+      <button class="circle" id="screen" aria-label="全屏" title="全屏"><svg><use href="#expand"/></svg></button>
+      <button class="circle" id="help" aria-label="玩法说明" title="玩法说明"><svg><use href="#question"/></svg></button>
+      <button class="circle" hidden id="pause" aria-label="暂停" title="暂停 (P)"><svg><use href="#pause-symbol"/></svg></button>
+    </div>
+  </header>
+  <section id="menu">
+    <h1><span>高空跳楼机</span><small lang="en">DROP TOWER</small></h1>
+    <div class="launcher">
+      <div class="selector" role="group" aria-label="选择挑战高度">
+        <button data-height="30" aria-pressed="false"><span>30<small> m</small></span></button>
+        <button data-height="60" aria-pressed="false"><span>60<small> m</small></span></button>
+        <button data-height="100" aria-pressed="false"><span>100<small> m</small></span></button>
+        <button data-height="300" aria-pressed="false"><span>300<small> m</small></span></button>
+        <button data-height="600" aria-pressed="true"><span>600<small> m</small></span></button>
+      </div>
+      <div class="modes">
+        <button id="storm" type="button" role="switch" aria-checked="true"><i></i>高空风暴</button>
+        <button id="auto" type="button" role="switch" aria-checked="true"><i></i>到顶随机释放</button>
+      </div>
+      <button class="gold" id="start"><svg><use href="#play"/></svg>开始挑战</button>
+    </div>
+    <div class="corner left"><svg><use href="#phones"/></svg>建议佩戴耳机</div>
+    <div class="corner right"><svg><use href="#trophy"/></svg><span id="best">最高纪录　—</span></div>
+  </section>
+  <section id="game" hidden>
+    <div id="meter">
+      <div class="altitude"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 13 8-8 8 8M4 20l8-8 8 8"/></svg><b id="alt">0</b> m</div>
+      <div class="track"><i></i></div>
+      <span><strong id="kph">0</strong> km/h</span>
+    </div>
+    <div id="phase" role="status"></div>
+    <div id="actions" hidden>
+      <div class="duo">
+        <button class="gold" id="drop"><svg><use href="#fall"/></svg>现在坠落</button>
+        <button class="ghost-btn" id="random">随机坠落</button>
+      </div>
+      <button class="link" id="return">平稳返回地面</button>
+    </div>
+    <button class="link" id="cancelAuto" hidden>改为手动释放</button>
+    <div id="looktip"><svg><use href="#mouse"/></svg>拖动环顾四周，向上滑动看脚下</div>
+    <button class="circle" id="center" title="视角回正 (R)" aria-label="视角回正"><svg><use href="#target"/></svg></button>
+  </section>
+  <dialog id="panel">
+    <button class="circle" id="closePanel" aria-label="关闭"><svg><use href="#close"/></svg></button>
+    <div id="guide" hidden>
+      <h2>怎么玩</h2>
+      <p>选好高度后出发。拖动画面或按方向键转头，按 <b>R</b> 回到默认视角。</p>
+      <p>300 和 600 米会穿越云层，座椅前倾后经历两次急坠。高空风暴带有降雨和短暂闪电，可在首页关闭。默认到顶自动释放，出发前可以关掉这个开关。</p>
+      <p>关闭自动释放后，可以在塔顶等一会儿。按空格立即坠落，或让机器在 3～8 秒内随机释放。还可以平稳返回。</p>
+      <p>按 <b>P</b> 暂停，随时可以退出。感到不适时请先休息。</p>
+    </div>
+    <div id="paused" hidden><h2>已暂停</h2><p id="summary"></p></div>
+    <div id="results" hidden>
+      <svg class="medal"><use href="#trophy"/></svg>
+      <h2>挑战成功！</h2>
+      <div id="feat" hidden>双重坠落</div>
+      <div class="stats"><div><span>挑战高度</span><b id="finalAlt"></b> m</div><div><span>最快速度</span><b id="finalSpeed"></b> km/h</div></div>
+      <button class="gold" id="again"><svg><use href="#replay"/></svg>再坐一次</button>
+    </div>
+    <label class="setting"><input id="comfort" type="checkbox">减少镜头晃动和视角变化</label>
+    <button class="gold" id="continue">继续挑战</button>
+    <button class="link" id="home">返回乐园</button>
+  </dialog>
+  <div id="notice" role="alert" hidden></div>
+</main>
+<div id="loading"><svg><use href="#emblem"/></svg><span>乐园准备中…</span></div>
+<noscript>请开启 JavaScript 后再进入乐园。</noscript>
+<script>/*GAME*/</script>
+</body>
+</html>

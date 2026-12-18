@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>画面对比 · 高空跳楼机</title>
+<style>
+  *{box-sizing:border-box}
+  body{background:#10171e;color:#f4f5f5;margin:0;font:15px system-ui,'PingFang SC',sans-serif}
+  main{width:min(96%,1280px,calc((100dvh - 168px)*5/3));min-width:min(96%,680px);margin:0 auto;padding:16px 0 18px}
+  header,nav,footer{display:flex;gap:8px;align-items:center}
+  header{justify-content:space-between}
+  h1{font-size:20px;font-weight:670;letter-spacing:.04em;margin:0}
+  a{text-decoration:none;font-weight:600;font-size:14px;color:#ffd191}
+  header a{background:#ffbc58;color:#1a1918;padding:9px 18px;border-radius:8px}
+  nav{margin:12px 0;flex-wrap:wrap}
+  button{border:1px solid #ffffff30;background:none;padding:7px 14px;border-radius:8px;color:#c6d2dc;font:inherit;cursor:pointer}
+  button[aria-pressed=true]{background:#31404f;color:#fff;border-color:#c5d1db88}
+  figure{--split:34%;margin:0;position:relative;width:100%;aspect-ratio:5/3;background:#172635;overflow:hidden;border-radius:12px}
+  img, input{position:absolute;inset:0;width:100%;height:100%;margin:0}
+  #old{clip-path:inset(0 calc(100% - var(--split)) 0 0)}
+  input{opacity:0;cursor:ew-resize;touch-action:none}
+  figure:focus-within,button:focus-visible{outline:2px solid #ffc672;outline-offset:3px}
+  figure span{position:absolute;left:var(--split);height:100%;width:2px;background:white;box-shadow:0 0 6px #0006}
+  span:before{content:'‹　›';display:grid;place-items:center;line-height:1;position:absolute;top:50%;left:1px;transform:translate(-50%,-50%);font:600 18px Arial;width:40px;aspect-ratio:1;background:#1e2e3ae8;border-radius:50%;border:2px solid white}
+  figure b{position:absolute;bottom:2.4%;padding:.42em .8em;background:#101a24cf;color:white;border-radius:5px;font-size:13px}
+  #before{left:1.5%}#after{right:1.5%}
+  footer{margin-top:10px;font-size:13px;color:#afbbc7;justify-content:space-between}
+  @media(max-width:680px){main{padding:12px 0}h1{font-size:17px}header a,button{padding:7px 9px;font-size:13px}nav{gap:6px}figure b,footer,footer a{font-size:11px}}
+</style>
+<main>
+ <header><h1>高空跳楼机 · 画面对比</h1><a href="../index.html">进入新版 ↗</a></header>
+ <nav aria-label="选择机位">
+  <button data-shot="ride" aria-pressed="true">600 米塔顶</button>
+  <button data-shot="boarding">登车平台</button>
+  <button data-shot="park">日落乐园</button>
+  <button data-shot="bay">海湾上空</button>
+  <button data-shot="dive">高速下坠</button>
+ </nav>
+ <figure>
+   <img id="new" src="ride.jpg" alt="新版塔顶">
+   <img id="old" src="v2/ride.jpg" alt="旧版塔顶">
+   <b id="before">旧版</b><b id="after">新版</b><span aria-hidden="true"></span>
+   <input type="range" min="0" max="100" value="34" aria-label="左侧旧版所占比例">
+ </figure>
+ <footer><div>拖动分界线或用左右方向键查看同机位截图</div><a href="../v2.html">体验旧版 ↗</a></footer>
+</main>
+<script>
+  const slider=document.querySelector('input');
+  const buttons=document.querySelectorAll('button');
+  function update(){
+    document.querySelector('figure').style.setProperty('--split',slider.value+'%');
+    document.getElementById('before').hidden=slider.value<12;
+    document.getElementById('after').hidden=slider.value>88;
+  }
+  slider.oninput=update;
+  buttons.forEach(button=>{
+    button.onclick=()=>{
+      buttons.forEach(b=>b.setAttribute('aria-pressed',b===button));
+      const file=button.dataset.shot+'.jpg';
+      for(const [id,path,label] of [['new',file,'新版'],['old','v2/'+file,'旧版']]){
+        const img=document.getElementById(id);
+        img.alt=label+button.textContent;
+        img.src=path;
+      }
+    }
+  });
+  update();
+</script>
+</html>
