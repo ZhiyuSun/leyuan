@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {horizon} from './horizon.js';
-import {makeWheel,makeCoaster} from './rides.js';
+import {makeWheel} from './rides.js';
 import {plazaMaterial,deckMaterial,makeGarden,makeFountain,stallWindow} from './grounds.js';
 import {finish as surfaceFinish} from './finishes.js';
 
@@ -121,15 +121,16 @@ export function park(scene,renderer){
   landscaping(scene,rand);
   const {add,bar,bulb,ao,finish}=batch(scene);
   add(box,0x6e665b,0,-2.15,32,211.96,4.25,211.96);
-  const wheel=makeWheel(), coaster=makeCoaster();
+  const wheel=makeWheel();
   wheel.group.position.set(-31,0,-47);wheel.group.rotation.y=.35;
-  coaster.group.position.set(39,0,-54);coaster.group.rotation.y=-.13;coaster.group.scale.setScalar(.94);
-  scene.add(wheel.group,coaster.group);
+  scene.add(wheel.group);
   ao(-31,-47,27,16);ao(40,-53,80,35);
   const garden=makeGarden({add,bar,ao});
   function tree(x,z,h=3+rand()*4){
     const green=pick([0x88a370,0x94af7a,0xa9b079,0xa0b679,0xa9ac76,0x739773]);
-    garden.tree(x,z,h,green,rand()*4,[rand(),rand(),rand()]);
+    const rotation=rand()*4, variations=[rand(),rand(),rand()];
+    if(z < -57 && x > -32 && x < 90) return;
+    garden.tree(x,z,h,green,rotation,variations);
   }
   for(let i=0;i<330;i++){
     const x=rand()*189-94,z=rand()*166-65;
@@ -250,7 +251,7 @@ export function park(scene,renderer){
     add(tube,ivory,x,top+1,z,.062,2.15,.062);
     add(box,c,x+.68,top+1.71,z,1.36,.78,.052);bulb(x,top+2.08,z,.15);
   }
-  tent(-15,-57,7.7,red,5);tent(-51,-50,9.7,red,6);
+  tent(-13,-52,6.6,red,5);tent(-51,-50,9.7,red,6);
   tent(-53,-35,6,honey,3.5);tent(-72,-36,9,aqua,5);
   tent(26,-22,7.4,red,4.5);tent(54,-4,9,0x966cf4,4);tent(-31,10,7.2,aqua,5);
   tent(25,20,8,pink,5);tent(76,-21,8,red,5);tent(12,52,9,honey,5);
@@ -364,7 +365,7 @@ export function park(scene,renderer){
   return function update(t,camera,weather){
     scene.fog.near=105+camera.position.y*.72;
     scene.fog.far=1330+camera.position.y*.63;
-    sky(t,camera,weather); wheel.update(t);coaster.update(t);fountain(t,camera);
+    sky(t,camera,weather); wheel.update(t);fountain(t,camera);
     floats.forEach(({g,y,x},i)=>{
       g.position.y=y+1.75*sin(t*.26+i*3);
       g.position.x=x+3.6*sin(t*.112+i);

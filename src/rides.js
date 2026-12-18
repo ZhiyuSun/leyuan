@@ -3,7 +3,7 @@ import * as THREE from 'three';
 const TAU = Math.PI * 2;
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const up = V(0, 1, 0);
-const zAxis = V(0, 0, 1);
+
 const ivory = 0xfff4e6, red = 0xb73826, cherry = 0x7f2318, gold = 0xf59d2b;
 const beam = 0x45545e, rim = 0xffd571, bulb = 0xfff6bf, ocean = 0x166f97;
 const colors = [0xd74b32, 0xe1d5bd, 0x3a5b65, 0xd9bc81, 0xd75838];
@@ -217,129 +217,14 @@ export function makeWheel() {
   return {group, update};
 }
 
-// Sample in metres so cars can follow one another at fixed spacing, including
-// through the inversion. Near the loop use the side axis, not world up, to
-// avoid a 180 degree flip as the train crosses each vertical tangent.
-function layout() {
-  const nodes = [
-    [-33, 15, 4], [-31, 22.5, -1], [-25, 28, -5], [-21, 29, -6],
-    [-17, 27.3, -6], [-14, 22, -6], [-9, 10, -5], [-5, 4.1, -2.35], [1, 2.8, 1],
-  ].map(p => V(...p));
-  const entry = nodes.length;
-  for (let i = 0; i <= 24; i++) {
-    const theta = TAU * i / 24;
-    nodes.push(V(6 + 9.2 * Math.sin(theta) * (1 + .22 * Math.cos(theta)),
-      2.7 + 9.8 * (1 - Math.cos(theta)), 2 + 6 * i / 24));
-  }
-  const exit = nodes.length - 1;
-  nodes.push(...[
-    [15, 4.2, 9], [22, 10, 10], [28, 13, 9], [32, 13, 5], [34, 11, 0],
-    [32, 9, -7], [27, 6, -11], [20, 4.5, -13], [15, 4.5, -13], [5, 4.5, -13],
-    [1, 6, -12], [-2, 8, -8], [-4, 11, -3], [-8, 13, 5], [-13, 10, 10],
-    [-21, 5, 13], [-27, 6, 12], [-31, 10, 9],
-  ].map(p => V(...p)));
-  const path = new THREE.CatmullRomCurve3(nodes, true);
-  path.arcLengthDivisions = 2048;
-  const length = path.getLength();
-  const frame = t => {
-    const k = t * nodes.length, point = path.getPoint(t), tangent = path.getTangent(t);
-    const side = tangent.clone().cross(up).normalize();
-    const loopWeight = Math.min(THREE.MathUtils.smoothstep(k, entry - 1.3, entry),
-      1 - THREE.MathUtils.smoothstep(k, exit, exit + 1.15));
-    const bank = .71 * THREE.MathUtils.smoothstep(k, exit + 1, exit + 3.5)
-      * (1 - THREE.MathUtils.smoothstep(k, exit + 5, exit + 7))
-      + .52 * THREE.MathUtils.smoothstep(k, exit + 9, exit + 12)
-      * (1 - THREE.MathUtils.smoothstep(k, exit + 13, exit + 14))
-      - .38 * THREE.MathUtils.smoothstep(k, exit + 14, exit + 16)
-      * (1 - THREE.MathUtils.smoothstep(k, exit + 16, exit + 18));
-    side.lerp(zAxis, loopWeight).projectOnPlane(tangent).normalize().applyAxisAngle(tangent, -bank);
-    const normal = side.clone().cross(tangent).normalize();
-    const offset = (y, z) => point.clone().addScaledVector(normal, y).addScaledVector(side, z);
-    return {point, tangent, side, normal, offset};
-  };
-  const at = distance => frame(path.getUtoTmapping(THREE.MathUtils.euclideanModulo(distance, length) / length));
-  const anchors = nodes.map((_, i) => frame(i / nodes.length).offset(-.63, 0));
-  return {length, at, anchors, entry, exit};
-}
-
-function coasterRails(group, route) {
-  const track = new Parts(), lights = new Parts();
-  const count = Math.ceil(route.length / .81);
-  let last = route.at(0);
-  for (let i = 1; i <= count; i++) {
-    const next = route.at(route.length * i / count);
-    track.rod(0xe31b33, last.offset(-.63, 0), next.offset(-.63, 0), .319, 8);
-    track.rod(red, next.offset(-.12, -.99), next.offset(-.12, .99), .125, 5);
-    for (const d of [-1, 1]) {
-      track.rod(0xff4939, last.offset(0, d * .81), next.offset(0, d * .81), .166, 7);
-      track.rod(0xfe4233, next.offset(-.08, d * .76), next.offset(-.65, 0), .115, 5);
-      if (i % 2 === 0) lights.light(0xffd05f, next.offset(-.1, d * 1.02), .114);
-    }
-    last = next;
-  }
-  track.insert(group);
-  lights.insert(group, true);
-}
-
-function coasterSupports(group, {anchors, entry, exit}) {
-  const columns = new Parts(), lights = new Parts();
-  function post(head, x, z, width = .31) {
-    const foot = V(x, .25, z);
-    columns.rod(0x3579a1, foot, head, width, 8);
-    columns.rod(beam, head, head.clone().lerp(foot, .10), width * 1.12, 8, true);
-    columns.block(0xe0d7bf, x, .36, z, 1.22, .72, 1.22);
-    columns.block(beam, x, .81, z, 1, .22, 1);
-  }
-  for (let i = 0; i < anchors.length; i++) {
-    const hub = anchors[i];
-    if (i > entry && i < exit) {
-      // Clear spans under the inverted part and along the exit track.
-      if (![6, 18].includes(i - entry)) continue;
-      const dir = i < entry + 12 ? 1 : -1;
-      post(hub, hub.x + 5.8 * dir, hub.z - 2, .37);
-      post(hub, hub.x + .68 * dir, hub.z - 3.5, .37);
-      columns.rod(beam, hub.clone().add(V(0, -.35, 0)), hub.clone().add(V(0, .32, 0)), .5, 8, true);
-      continue;
-    }
-    if (i === exit + 13) {
-      post(hub, -3, 4);
-      post(hub, -5, -9);
-    } else if (hub.y > 16) {
-      for (const d of [-1, 1]) post(hub, hub.x, hub.z + d * 3.3, .36);
-      for (const f of [.27, .51, .78]) {
-        columns.rod(beam, V(hub.x, f * hub.y, hub.z - 3.3 * (1 - f)),
-          V(hub.x, f * hub.y, hub.z + 3.3 * (1 - f)), .157);
-      }
-    } else {
-      post(hub, hub.x, hub.z);
-    }
-  }
-  // Trackside station on the straight section beside the bay.
-  columns.block(beam, 12, 3.25, -13, 14, .39, 5.6);
-  for (const d of [-1, 1]) {
-    columns.block(ivory, 12, 4.36, -13 + d * 2, 14, .24, 1.57);
-    for (let i = 0; i <= 4; i++) {
-      columns.block(beam, 5.4 + i * 3.3, 3.87, -13 + d * 2.38, .26, 7.74, .26);
-    }
-    for (let j = 0; j < 20; j++) lights.light(bulb, V(5.3 + j * .7, 7.41, -13 + d * 2.85), .15);
-  }
-  for (let j = 0; j < 19; j++) {
-    const fabric = j % 2 ? ivory : red, x = 4.8 + .8 * j;
-    for (const d of [-1, 1]) {
-      const pitch = new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), d * .35);
-      columns.add(box, fabric, V(x, 8.33, -13 + 1.435 * d), V(.8, .2, 3.12), pitch);
-      columns.block(fabric, x, 7.64, -13 + 2.85 * d, .8, .45, .16);
-    }
-  }
-  columns.insert(group);
-  lights.insert(group, true);
-}
-
-function train(group, route) {
+// Outside the ride, the same train runs along the full circuit. On board,
+// the detailed first row replaces the leading car of this exterior model.
+export function makeTrain(route) {
+  const group = new THREE.Group();
   const body = new Parts();
-  body.block(0xffac21, 0, .51, 0, 1.64, .59, 1.9);
-  body.block(cherry, 0, .62, 0, 1.69, .21, 1.94);
-  body.block(0xfcd849, .62, .95, 0, .4, .33, 1.91);
+  body.block(0x943726, 0, .51, 0, 1.64, .59, 1.64);
+  body.block(cherry, 0, .62, 0, 1.69, .21, 1.67);
+  body.block(0xc33821, .62, .95, 0, .4, .33, 1.64);
   for (const d of [-1, 1]) {
     body.block(beam, -.22, 1.11, d * .46, .35, .91, .73);
     body.block(d > 0 ? 0x1fb5da : 0xfb6e55, .14, 1.21, d * .46, .38, .66, .56);
@@ -347,44 +232,18 @@ function train(group, route) {
     body.add(rounded, 0x422545, V(.104, 1.83, d * .46), V(.237, .146, .239));
     body.rod(0xffb788, V(.14, 1.36, d * .68), V(.28, 1.94, d * .99), .07, 6, true);
     body.rod(ivory, V(.35, 1.28, d * .14), V(.35, 1.28, d * .78), .067);
-    body.block(beam, 0, .19, d * .81, 1.18, .25, .33);
+    body.block(beam, 0, .19, d * .58, 1.18, .25, .26);
   }
   const cars = body.insert(group, false, 6), matrix = new THREE.Matrix4();
-  // Integrate gravity along the rail once. Near the crest the lift supplies a
-  // minimum speed; in the station and on the return, brakes govern the train.
-  const elapsed = [0], step = route.length / 960;
-  for (let i = 1; i <= 960; i++) {
-    const {point: p} = route.at((i - .5) * step);
-    const speed = Math.sqrt(3.5 ** 2 + 2 * 9.81 * Math.max(0, 29 - p.y));
-    const station = THREE.MathUtils.smoothstep(-p.z, 8.5, 13);
-    const lift = THREE.MathUtils.smoothstep(-p.x, 23, 32) * THREE.MathUtils.smoothstep(p.z, -5, 3);
-    const controlled = THREE.MathUtils.lerp(speed, 4.7, Math.max(station, lift));
-    elapsed.push(elapsed[i - 1] + step / controlled);
-  }
-  return (time) => {
-    const clock = THREE.MathUtils.euclideanModulo(time + 2.3, elapsed[960]);
-    let lo = 0, hi = 960;
-    while (hi - lo > 1) {
-      const mid = (lo + hi) >> 1;
-      if (elapsed[mid] > clock) hi = mid;
-      else lo = mid;
-    }
-    const distance = (lo + (clock - elapsed[lo]) / (elapsed[hi] - elapsed[lo])) * step;
+  cars.castShadow = false;
+  function update(distance, aboard) {
+    cars.count = aboard ? 5 : 6;
     for (let i = 0; i < cars.count; i++) {
-      const f = route.at(distance - 1.93 * i);
+      const f = route.at(distance - 2.25 * (i + Number(aboard)));
       matrix.makeBasis(f.tangent, f.normal, f.side).setPosition(f.point);
       cars.setMatrixAt(i, matrix);
     }
     cars.instanceMatrix.needsUpdate = true;
-  };
-}
-
-export function makeCoaster() {
-  const group = new THREE.Group();
-  const route = layout();
-  coasterRails(group, route);
-  coasterSupports(group, route);
-  const update = train(group, route);
-  update(0);
-  return {group, update};
+  }
+  return {group,update};
 }

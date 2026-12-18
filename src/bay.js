@@ -3,7 +3,7 @@ import {batch} from './park.js';
 
 const box=new T.BoxGeometry(), pipe=new T.CylinderGeometry(1,1,1,12);
 const red=0x9c493c, scarlet=0xca6848, iron=0x3b464c;
-const z=-310, span=162, road=18;
+const z=-325, span=162, road=18;
 function bridge(scene){
   const b=batch(scene), {add,bar,bulb}=b;
   add(box,iron,0,road-1,z,1000,2,17);
@@ -195,9 +195,9 @@ export function bay(scene){
       uniforms.clock.value=t;
       uniforms.foamTint.value.copy(white).lerp(scene.fog.color,.69);
     }
-    a.position.set(-84*Math.cos(.023*t+1),-2.56,-161+16*Math.sin(.023*t+1));
-    a.rotation.y=Math.atan2(-16*Math.cos(.023*t+1),84*Math.sin(.023*t+1));
-    b.position.set(142*Math.cos(.016*t+.7),-2.57,-244+32*Math.sin(.016*t+.7));
-    b.rotation.y=Math.atan2(-32*Math.cos(.016*t+.7),-142*Math.sin(.016*t+.7));
+    a.position.set(18-32*Math.cos(.047*t+1),-2.56,-177+16*Math.sin(.047*t+1));
+    a.rotation.y=Math.atan2(-16*Math.cos(.047*t+1),32*Math.sin(.047*t+1));
+    b.position.set(-166+94*Math.cos(.023*t+.7),-2.57,-256+23*Math.sin(.023*t+.7));
+    b.rotation.y=Math.atan2(-23*Math.cos(.023*t+.7),-94*Math.sin(.023*t+.7));
   };
 }

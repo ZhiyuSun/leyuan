@@ -17,7 +17,7 @@ export function makeReflection(scene,renderer,waterY){
 
   function prepare(){
     scene.traverse(o=>{if(o.isLight)o.layers.enable(mirrorLayer)});
-    for(const name of ['Bay districts','Pier','Bay traffic']){
+    for(const name of ['Bay districts','Pier','Bay traffic','Tidal piers']){
       scene.getObjectByName(name)?.traverse(o=>{
         if(!o.isMesh || o.material.transparent) return;
         // The facade meshes include the seawalls. Skip thousands of tiny
@@ -31,7 +31,7 @@ export function makeReflection(scene,renderer,waterY){
 
   function update(time,eye){
     const y=eye.position.y;
-    const amount=T.MathUtils.smoothstep(y,5,17)*(1-T.MathUtils.smoothstep(y,131,255));
+    const amount=T.MathUtils.smoothstep(y,2,8)*(1-T.MathUtils.smoothstep(y,131,255));
     uniforms.mirrorAmount.value=renderer?amount:0;
     if(!amount||!renderer)return;
     if(!ready)prepare();

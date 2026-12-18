@@ -44,7 +44,17 @@ function stroll(t, [near, far, seconds, offset], scale, base, body) {
   return { phase: distance / (.72 * scale), stride: vel };
 }
 
-export function makeGuests(scene) {
+export function makeGuests(scene, station) {
+  const ground=makeCrowd(scene);
+  const passengers=makeCrowd(station);
+  return (t,camera)=>{
+    ground(t);
+    if(camera.position.distanceTo(station.position)<65)passengers(t);
+  };
+}
+
+function makeCrowd(scene) {
+  const boarding=scene.isGroup;
   const root = new T.Group();
   const batches = new Map();
   const round = new T.SphereGeometry(1, 12, 8);
@@ -67,7 +77,7 @@ export function makeGuests(scene) {
   function person(x, z, yaw, scale, skin, hair, shirt, pants, options = {}) {
     const { hat, buns, skirt, bag, balloon, wave, walk } = options;
     const seed = actors.length * 2.41;
-    const base = joint(root, x, 0, z);
+    const base = joint(root, x, boarding?.285:0, z);
     base.scale.setScalar(scale);
     const body = joint(base);
     body.rotation.y = yaw;
@@ -78,7 +88,7 @@ export function makeGuests(scene) {
     head.scale.set(.347,.464,.449).multiplyScalar(scale<.9?1.18:1);
     const legLength=.412, longPants=!skirt&&pants!==violet;
     piece(base, shade, 0x262222, 0, .012, 0, .94, 1, .61);
-    piece(base, shade, 0x554336, -.26, .009, 1.26, 3.6, 1, .57, 0, 1.36);
+    if(!boarding)piece(base, shade, 0x554336, -.26, .009, 1.26, 3.6, 1, .57, 0, 1.36);
     piece(chest, round, shirt, 0, .329, 0, .204, .199, .123);
     piece(chest, tube, shirt, 0, .196, 0, .176, .379, .12);
     piece(chest, tube, shirt, 0, .039, 0, .181, .08, .126);
@@ -190,14 +200,25 @@ export function makeGuests(scene) {
     });
   }
 
-  person(-2.97,-7.45,.71,1.04,bronze,umber,aqua,denim,{bag:coral});
-  person(-1.98,-6.31,.12,.79,peach,ink,lemon,denim,{buns:true,skirt:true,balloon:coral,wave:true});
-  person(2.63,-7.32,-.37,.94,peach,umber,coral,violet,{wave:true,hat:lemon});
-  person(-.48,-12,0,1.01,peach,umber,cream,denim,{walk:[-6.12,-16.2,12.7,20.1],hat:coral,bag:aqua});
-  person(.71,-10,0,.94,bronze,ink,violet,ink,{walk:[-6.63,-15.84,12.2,3.1],buns:true,bag:lemon});
-  person(-3.03,-13.62,1.5,1.02,peach,ink,cream,aqua,{hat:denim});
-  person(-2.05,-13.34,-.92,.83,bronze,umber,pink,denim,{balloon:aqua,skirt:true});
-  person(2.59,-14,0,1.02,bronze,umber,lemon,denim,{walk:[-9.41,-16.52,9.9,5.93],hat:aqua,bag:violet});
+  if(boarding){
+    // A dispatcher behind the glass and passengers waiting behind the gates.
+    person(4.13,3.02,-2.27,1.05,peach,ink,denim,ink,{hat:coral});
+    person(-.28,2.17,-2.84,1.01,bronze,ink,aqua,denim);
+    person(-2.2,2.35,-2.66,.96,peach,umber,cream,violet,{buns:true});
+    person(-4.21,2.09,-2.64,1.05,peach,ink,denim,ink,{hat:cream});
+    person(-7,2.24,-2.85,1,bronze,umber,lemon,denim);
+    person(-9.11,2.22,-2.34,.95,peach,ink,pink,denim);
+    person(-11.18,2.25,-2.21,1.02,peach,umber,coral,denim,{hat:denim});
+  }else{
+    person(-2.97,-7.45,.71,1.04,bronze,umber,aqua,denim,{bag:coral});
+    person(-1.98,-6.31,.12,.79,peach,ink,lemon,denim,{buns:true,skirt:true,balloon:coral,wave:true});
+    person(2.63,-7.32,-.37,.94,peach,umber,coral,violet,{wave:true,hat:lemon});
+    person(-.48,-12,0,1.01,peach,umber,cream,denim,{walk:[-6.12,-16.2,12.7,20.1],hat:coral,bag:aqua});
+    person(.71,-10,0,.94,bronze,ink,violet,ink,{walk:[-6.63,-15.84,12.2,3.1],buns:true,bag:lemon});
+    person(-3.03,-13.62,1.5,1.02,peach,ink,cream,aqua,{hat:denim});
+    person(-2.05,-13.34,-.92,.83,bronze,umber,pink,denim,{balloon:aqua,skirt:true});
+    person(2.59,-14,0,1.02,bronze,umber,lemon,denim,{walk:[-9.41,-16.52,9.9,5.93],hat:aqua,bag:violet});
+  }
 
   // The rig hierarchy is just a matrix source. One draw per primitive
   // renders every person, regardless of which pose the actor is in.
@@ -206,7 +227,8 @@ export function makeGuests(scene) {
     const inst = new T.InstancedMesh(geo, geo === shade ? shadows() : lit, items.length);
     inst.instanceMatrix.setUsage(T.DynamicDrawUsage);
     inst.receiveShadow = geo !== shade;
-    inst.boundingSphere = new T.Sphere(new T.Vector3(0, 1, -11), 8);
+    inst.boundingSphere = boarding ? new T.Sphere(new T.Vector3(-4,1,2),10)
+      : new T.Sphere(new T.Vector3(0, 1, -11), 8);
     items.forEach(({color}, i) => inst.setColorAt(i, new T.Color(color)));
     scene.add(inst);
     groups.push({inst, items});

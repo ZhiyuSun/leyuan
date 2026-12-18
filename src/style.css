@@ -131,3 +131,36 @@ body.riding.fast #meter{opacity:.84}
 @media (max-width:430px){.launcher{bottom:max(9%,calc(var(--bottom) + 38px))}}
 .modes{display:flex;gap:9px;align-items:center}
 @media(max-width:400px){.modes button{font-size:13px;padding:0 .75em}}
+
+.rides,.coaster-summary{display:flex;align-items:center;background:var(--glass);border:var(--edge-line);backdrop-filter:blur(16px);box-shadow:0 5px 24px #08101f2b}
+.rides{position:absolute;left:50%;transform:translateX(-50%);padding:4px;border-radius:36px;gap:2px;pointer-events:auto}
+.rides button{border-radius:24px;height:clamp(34px,4.65vmin,46px);padding:0 1.14em;gap:.5em;letter-spacing:.04em;font-size:clamp(14px,1.9vmin,20px);font-weight:650}
+.rides svg{width:1.55em;stroke-width:2}
+.rides [aria-pressed=true]{background:var(--amber);color:var(--ink)}
+@media(hover:hover){.rides [aria-pressed=false]:hover{background:#ffffff22}}
+body.riding .rides{display:none}
+h1{top:max(12%,calc(var(--header) + var(--button) + 15px));font-size:clamp(37px,min(8.5vh,10vw),115px)}
+.coaster-summary{border-radius:15px;flex-direction:column;white-space:nowrap;font-size:clamp(13px,1.75vmin,18px);padding:1.04em .55em;letter-spacing:.01em;margin-bottom:.42em}
+#coasterInfo{display:flex}
+.route-note{color:#ffe1b0;font-size:.96em;font-weight:550;letter-spacing:.05em;margin:.82em 0 -.1em}
+#coasterInfo div{text-align:center;min-width:min(29vw,9.45em)}
+#coasterInfo div+div{border-left:1px solid #ffffff45}
+#coasterInfo b{font:700 2em/1 "Avenir Next",Arial,sans-serif;letter-spacing:-.035em}
+#coasterInfo span{display:block;font-size:.94em;letter-spacing:.12em;color:#fff1d9;margin-top:.45em}
+@media(max-width:750px) and (orientation:portrait){
+  .rides{top:calc(var(--button) + 13px)}
+  h1{top:max(19%,calc(var(--header) + var(--button) + 72px));font-size:min(12vw,8vh)}
+}
+@media(max-height:540px) and (orientation:landscape){
+  .rides{padding:2px}.rides button{font-size:12px;height:28px;padding:0 .85em}
+  h1{top:15%;font-size:9.3vh}h1 small{font-size:9px;margin-top:.62em}
+  .coaster-summary{font-size:12px;padding:.6em;margin-bottom:0}
+  .route-note{margin-top:.42em;font-size:.92em}
+  #coasterInfo b{font-size:1.6em}
+}
+@media(max-width:640px) and (orientation:landscape){
+  .brand{font-size:0}.brand svg{width:32px;height:32px}
+  .rides{left:43%}.corner{font-size:10px;bottom:max(5px,env(safe-area-inset-bottom))}
+  .launcher{bottom:max(25px,calc(env(safe-area-inset-bottom) + 20px))}
+  .selector button{min-width:min(13vw,66px)}
+}

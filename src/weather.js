@@ -62,7 +62,7 @@ export function makeWeather(scene){
   return function weather(m,enabled,reduced,audio){
     const h=m.height;
     const level=enabled?ease((h/m.top-.11)/.56):0;
-    const strikes=[m.liftTime*.74+2.25,2.25+m.liftTime+1.33];
+    const strikes=enabled?[m.liftTime*.74+2.25,2.25+m.liftTime+1.33]:[Infinity,Infinity];
     let glint=0;
     clouds.forEach(({group,material},i)=>{
       const dt=m.elapsed-strikes[i];

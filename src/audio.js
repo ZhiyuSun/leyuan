@@ -53,9 +53,19 @@ export class RideAudio {
   clearShots() {
     if (!this.ctx) return;
     this.voiceUntil = 0;
+    this.tooth = this.joint = this.rearJoint = undefined;
+    this.trainMoving = false;
     const stopAt = this.ctx.currentTime + .055;
     for (const source of this.shots) source.stop(stopAt);
     this.shots.clear();
+    // A muted train can travel from a full-speed dive back to the station.
+    // Let the continuous beds settle too, before the master is reopened.
+    if (!this.enabled || this.paused) {
+      for (const bed of [...this.wind, this.pressure, this.hiss, this.motor, this.brake, this.rain, this.breath]) {
+        glide(bed.level, 0, this.ctx.currentTime, .018);
+      }
+      glide(this.gear.gain, 0, this.ctx.currentTime, .018);
+    }
   }
 
   init() {
@@ -344,19 +354,218 @@ export class RideAudio {
     }
   }
 
-  update({ phase = 'menu', t = 0, height = 0, speed = 0, look = 0, paused = false,
-    top = 60, auto = false, lap = 0, weather = 0 }) {
+  airflow(now, height, side, rush, high, air, weather, braking) {
+    for (let i = 0; i < 2; i++) {
+      const direction = i ? 1 : -1;
+      const gust = 1 + .127 * Math.sin(now * 2.7 + i) + .072 * Math.sin(now * 5.1)
+        + rush * .09 * Math.sin(1.17 * height + i);
+      glide(this.wind[i].frequency, (140 + 275 * high + 1530 * rush) * gust, now);
+      glide(this.wind[i].level, air * (.09 + .164 * high + .39 * rush) * gust * (1 + .19 * side * direction), now);
+      glide(this.murmur[i].level, 0.116 + 0.026 * Math.sin(now * 2.6 + i), now);
+    }
+    glide(this.rain.level, weather * air * .017, now);
+    glide(this.hiss.level, air * .134 * rush + (braking ? .16 : 0), now);
+    glide(this.hiss.frequency, 970 + 1830 * rush, now);
+    glide(this.pressure.level, air * (.135 * high + 1.23 * rush) * (.91 + .16 * Math.sin(now * 8.3)), now);
+    glide(this.pressure.frequency, 55 + 39 * rush + 12 * Math.sin(now * 4.15), now);
+  }
+
+  background(now, look, park, phase) {
+    glide(this.park.gain, park, now, .14);
+    if (park > 0.12 && phase !== 'finish') {
+      if (now >= this.nextBeat) {
+        const note = this.tune[this.beat];
+        if (note !== null) this.bell(now, 392 * 2 ** (note / 12), 0.042, 0.65 * Math.cos(look), this.park);
+        this.beat = (this.beat + 1) % this.tune.length;
+        this.nextBeat = now + (this.beat ? 0.282 : 5.5);
+      }
+      if (this.voices && now >= this.nextVoice) {
+        const far = this.parkTake === 'pass';
+        this.parkTake = far ? 'far' : 'pass';
+        this.reaction(this.parkTake, far ? -.54 : .48, .093, true);
+        this.nextVoice = now + between(6.8, 10.7);
+      }
+    }
+  }
+
+  listen(now, side, rush) {
+    glide(this.seats.pan, .31 * side, now, .075);
+    // Leave room for the riders without pushing the master volume up.
+    const talking = now < this.voiceUntil;
+    const windLevel = 1 - .19 * rush;
+    glide(this.airBus.gain, talking ? .54 : windLevel, now, talking ? .11 : .72);
+  }
+
+  // Cache the impact responses once. Each mode is [Hz, decay time, amplitude].
+  // The short, rough attack is followed by the ringing of the metalwork.
+  impactBuffer(modes) {
+    const rate = this.ctx.sampleRate;
+    const buffer = this.ctx.createBuffer(1, Math.ceil(rate * .26), rate);
+    const samples = buffer.getChannelData(0);
+    let grit = 0;
+    for (let i = 0; i < samples.length; i++) {
+      const t = i / rate;
+      grit += .39 * (between(-1, 1) - grit);
+      let x = grit * Math.exp(-t * 260);
+      for (const [hz, decay, level] of modes) {
+        x += level * Math.sin(2 * Math.PI * hz * t) * Math.exp(-t / decay);
+      }
+      samples[i] = x * unit(t * 1700) * unit((.26 - t) * 80);
+    }
+    return buffer;
+  }
+
+  strike(buffer, when, strength, pan, pitch) {
+    const source = this.ctx.createBufferSource();
+    source.buffer = buffer;
+    source.playbackRate.value = pitch;
+    source.connect(this.channel(this.mix, strength, pan));
+    this.play(source, when, buffer.duration / pitch);
+  }
+
+  // Predict only the next 75 ms on the audio clock. This keeps the teeth
+  // evenly spaced between animation frames, without queuing an entire lift.
+  contacts(now, distance, v, chain, weight, rush) {
+    if (v < .4) return;
+    const ahead = distance + v * .075;
+    const at = metres => now + Math.max(0, (metres - distance) / v);
+    if (chain > 0) {
+      this.linkSound ??= this.impactBuffer([[194, .019, .29], [607, .026, .21],
+        [1423, .013, .17], [2310, .009, .088]]);
+      // The anti-rollback pawl catches every fifth link on the lift.
+      const tooth = Math.floor(ahead / .235);
+      const first = Math.max((this.tooth ?? tooth) + 1, tooth - 1);
+      for (let i = first; i <= tooth; i++) {
+        const catchLink = i % 5 === 0;
+        const strength = chain * (catchLink ? .68 : i % 2 ? .115 : .17);
+        const time = at(i * .235);
+        this.strike(this.linkSound, time, strength * between(.84, 1.05), -.14, between(.955, 1.035));
+        if (catchLink) this.strike(this.linkSound, time + .023, strength * .38, .31, .73);
+      }
+      this.tooth = tooth;
+    }
+    // A softer second knock follows as the next car crosses the same weld.
+    this.wheelSound ??= this.impactBuffer([[91, .035, .52], [271, .019, .22], [794, .012, .14]]);
+    for (const rear of [false, true]) {
+      const offset = rear ? 2.25 : 0;
+      const key = rear ? 'rearJoint' : 'joint';
+      const n = Math.floor((ahead - offset) / 9.36);
+      if (this[key] !== undefined && n > this[key] && n > 0) {
+        const time = at(n * 9.36 + offset);
+        const pan = n % 2 ? -.39 : .39;
+        const gain = (.12 + rush * .31) * (.52 + weight) * (n % 3 ? .68 : 1);
+        this.strike(this.wheelSound, time, rear ? gain * .51 : gain, rear ? -pan : pan,
+          between(.88, 1.04) + .2 * rush);
+        if (!rear && v > 17 && n % 3 === 0) this.pass(time, n, v);
+      }
+      this[key] = n;
+    }
+  }
+
+  coaster({ phase, enter, t, now, height, top, look, v, distance, load, lateral }) {
+    const crest = phase === 'crest';
+    const chain = phase === 'chain' ? 1 : crest ? 1 - unit((t - .7) / 1.05) : 0;
+    const braking = phase === 'brake';
+    const powered = phase === 'dispatch' || phase === 'dock';
+    const drive = powered ? .46 * unit(v / 3) : chain;
+    const rush = unit(v / 35), rolling = unit(v / 5);
+    const weight = unit(Math.abs(load) / 4);
+    const bend = unit(Math.abs(lateral) * 3 + (phase === 'turn' ? .58 : 0));
+    const high = unit(height / Math.max(1, top)), side = Math.sin(look);
+    const quiet = crest ? .23 + .77 * chain : phase === 'dive' ? .23 + .77 * unit(t / 1.1) : 1;
+    this.airflow(now, height, side, rush, high * .55, quiet, 0, braking);
+    // Reuse the tower's motor and brake noise bands for the laden wheel
+    // sets and the higher guide wheel friction. Inversion unloads the wheels.
+    const wheel = quiet * rolling * (.24 + .76 * rush) * (.46 + weight);
+    const rub = 1 + .19 * Math.sin(3.7 * now) + .11 * Math.sin(.18 * distance);
+    glide(this.motor.level, .21 * drive + .76 * wheel, now);
+    glide(this.motor.frequency, 94 + v * 6.1 + weight * 42, now);
+    glide(this.gear.gain, .047 * drive, now);
+    glide(this.hum.frequency, 41 + 5.4 * v, now);
+    glide(this.brake.level, braking ? .49 * rolling : wheel * (.19 + bend * .48) * rub, now);
+    glide(this.brake.frequency, braking ? 265 + v * 21 : 420 + v * 12 + bend * 540 * rub, now);
+    const breathing = crest || phase === 'chain' && high > .78;
+    glide(this.breath.level, breathing ? .081 * Math.sin(t * 2.2) ** 2 : 0, now);
+    glide(this.breath.frequency, 867 + 284 * Math.sin(t * 2.2), now);
+    const park = phase === 'menu' || phase === 'lock' || phase === 'finish' ? 1 :
+      phase === 'dispatch' ? 1 - unit(distance / 33) : phase === 'dock' ? unit(t / 2) : 0;
+    this.background(now, look, park, phase);
+    this.contacts(now, distance, v, chain, weight, rush);
+
+    // Trigger short gestures against simulated time. Never replay a backlog
+    // when returning from mute or resuming in the middle of a phase.
+    const crossed = s => (enter || this.trainTime < s) && t >= s && t - s < .25;
+    if (phase === 'lock') {
+      if (crossed(1.18)) this.cue('lock');
+    } else if (phase === 'dispatch' && crossed(0)) {
+      this.latch(now, .55, -.6);
+      this.hit(now, 1640, 370, .27, .97, .55, 'noise', this.station, .064);
+    } else if (phase === 'chain' && crossed(0)) {
+      this.latch(now, .84, -.28);
+      this.hit(now + .04, 147, 48, .17, .56, .08, 'triangle', this.mix);
+    } else if (crest) {
+      if (crossed(1.72)) this.latch(now, .51, -.14);
+      if (crossed(2.31) || crossed(3.12)) this.pulse(now, .72);
+      if (crossed(3.45)) this.reaction('intake', .1, .19);
+    } else if (phase === 'dive') {
+      if (enter) this.firstDive = !this.firstDive;
+      if (crossed(.24)) this.reaction(this.firstDive ? 'dive' : 'liftOff', -.32, .47);
+      if (crossed(3.42)) this.reaction(this.firstDive ? 'shout' : 'rush', .4, .46);
+    } else if (phase === 'loop') {
+      if (crossed(1.34)) this.reaction('whoop', -.38, .44);
+      if (crossed(4.32)) this.reaction('crowd', .22, .39);
+    } else if (phase === 'airtime') {
+      if (crossed(.4)) this.reaction('gasp', .21, .19);
+      if (crossed(1.52)) this.reaction(this.firstDive ? 'rush' : 'shout', -.4, .36);
+    } else if (braking) {
+      if (crossed(0)) {
+        this.hit(now, 160, 62, .13, .55);
+        this.hit(now, 1980, 450, .36, 1.48, -.5, 'noise', this.station, .13);
+      }
+      if (crossed(1.67)) this.reaction('laugh', -.35, .22);
+    } else if (phase === 'dock' && this.trainMoving && !v) {
+      this.reaction('relief', .38, .15);
+      this.hit(now, 133, 48, .096, .42);
+      this.latch(now + .36, .56, .36);
+      this.latch(now + .48, .44, -.45);
+    }
+    this.trainMoving = v > 0;
+    this.trainTime = t;
+    this.listen(now, side, rush);
+  }
+
+  update({ ride = this.ride ?? 'tower', phase = 'menu', t = 0, height = 0, speed = 0, look = 0, paused = false,
+    top = 60, auto = false, lap = 0, weather = 0, distance = 0, load = 1, lateral = 0 }) {
     if (!this.ctx) return;
+    if (ride !== this.ride) {
+      if (this.ride) this.clearShots();
+      this.ride = ride;
+      this.phase = this.marker = undefined;
+    }
     if (this.paused !== paused) {
       this.paused = paused;
       this.fade();
       if (paused) this.clearShots();
     }
-    if (paused || !this.enabled || this.ctx.state !== 'running') return;
+    if (paused || !this.enabled || this.ctx.state !== 'running') {
+      if (ride === 'coaster') {
+        this.phase = phase;
+        this.trainTime = t;
+      }
+      return;
+    }
     const now = this.ctx.currentTime;
     const v = Math.abs(speed);
-    const high = .6 * unit(height / 100) + .4 * unit(height / 590);
     const enter = phase !== this.phase;
+    if (ride === 'coaster') {
+      if (enter && this.phase && (phase === 'menu' || (phase === 'lock' && this.phase !== 'menu'))) {
+        this.clearShots();
+      }
+      this.coaster({ phase, enter, t, now, height, top, look, v, distance, load, lateral });
+      this.phase = phase;
+      return;
+    }
+    const high = .6 * unit(height / 100) + .4 * unit(height / 590);
     const suspended = phase === 'hold' || phase === 'hang';
     const moving = phase === 'lift' || phase === 'return';
     const tilted = phase === 'tilt';
@@ -376,19 +585,7 @@ export class RideAudio {
       this.nextCreak = now + between(.58, 1.14);
     }
 
-    for (let i = 0; i < 2; i++) {
-      const direction = i ? 1 : -1;
-      const gust = 1 + .127 * Math.sin(now * 2.7 + i) + .072 * Math.sin(now * 5.1)
-        + rush * .09 * Math.sin(1.17 * height + i);
-      glide(this.wind[i].frequency, (140 + 275 * high + 1530 * rush) * gust, now);
-      glide(this.wind[i].level, air * (.09 + .164 * high + .39 * rush) * gust * (1 + .19 * side * direction), now);
-      glide(this.murmur[i].level, 0.116 + 0.026 * Math.sin(now * 2.6 + i), now);
-    }
-    glide(this.rain.level, weather * air * .017, now);
-    glide(this.hiss.level, air * .134 * rush + (braking ? .16 : 0), now);
-    glide(this.hiss.frequency, 970 + 1830 * rush, now);
-    glide(this.pressure.level, air * (.135 * high + 1.23 * rush) * (.91 + .16 * Math.sin(now * 8.3)), now);
-    glide(this.pressure.frequency, 55 + 39 * rush + 12 * Math.sin(now * 4.15), now);
+    this.airflow(now, height, side, rush, high, air, weather, braking);
     glide(this.gear.gain, power * .073 + (tilted ? .042 : 0), now);
     glide(this.hum.frequency, tilted ? 151 + 25 * Math.sin(t * 2) : 47 + Math.min(v, 23) * 3.1, now);
     glide(this.motor.level, .24 * power + .25 * rush + (tilted ? .25 : 0), now);
@@ -403,21 +600,7 @@ export class RideAudio {
 
     const near = (1 - unit((height - 11) / 21)) / (1 + Math.max(0, height) / 8);
     const park = tilted || suspended || falling || phase === 'rebound' ? 0 : near;
-    glide(this.park.gain, park, now, .14);
-    if (park > 0.12 && phase !== 'finish') {
-      if (now >= this.nextBeat) {
-        const note = this.tune[this.beat];
-        if (note !== null) this.bell(now, 392 * 2 ** (note / 12), 0.042, 0.65 * Math.cos(look), this.park);
-        this.beat = (this.beat + 1) % this.tune.length;
-        this.nextBeat = now + (this.beat ? 0.282 : 5.5);
-      }
-      if (this.voices && now >= this.nextVoice) {
-        const far = this.parkTake === 'pass';
-        this.parkTake = far ? 'far' : 'pass';
-        this.reaction(this.parkTake, far ? -.54 : .48, .093, true);
-        this.nextVoice = now + between(6.8, 10.7);
-      }
-    }
+    this.background(now, look, park, phase);
     if (moving && power > 0.22 && now >= this.nextTick) {
       this.latch(now, between(0.13, 0.24) * power, between(-0.54, -0.24));
       this.nextTick = now + Math.max(.23, 1.33 / v);
@@ -433,11 +616,7 @@ export class RideAudio {
       this.nextCreak = now + (tilted ? between(.34, .57) : between(1.77, 4.25));
     }
     this.passengers(phase, enter, t, lap, top);
-    glide(this.seats.pan, .31 * side, now, .075);
-    // Leave room for the riders without pushing the master volume up.
-    const talking = now < this.voiceUntil;
-    const windLevel = 1 - .19 * rush;
-    glide(this.airBus.gain, talking ? .54 : windLevel, now, talking ? .11 : .72);
+    this.listen(now, side, rush);
     const marker = Math.floor((height + 2.08) / 10);
     if (this.marker !== undefined && this.marker !== marker && v > 10) {
       this.pass(now, Math.max(marker, this.marker), v);

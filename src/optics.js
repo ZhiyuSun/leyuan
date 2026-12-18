@@ -76,7 +76,7 @@ export function lens(renderer){
       vec2 delta=(axis.xy+(vUv-.5)*axis.z)/max(z,.25);
       float stretch=length(delta);
       if(stretch>.0006 && z>1.6){
-        // Shutter displacement for a vertical translation in camera space.
+        // Shutter displacement for movement in camera space.
         delta*=min(1.,.026/stretch);
         for(int i=-3;i<=3;i++){
           if(i!=0)c+=texture2D(source,vUv+delta*float(i)/6.).rgb;
@@ -104,7 +104,7 @@ export function lens(renderer){
     }
   `);
   const size=new T.Vector2();
-  return (scene,camera,weather,velocity)=>{
+  return (scene,camera,weather,velocity,direction)=>{
     renderer.getDrawingBufferSize(size);
     const w=size.x,h=size.y;
     if(frame.width!==w||frame.height!==h){
@@ -117,7 +117,9 @@ export function lens(renderer){
     renderer.render(scene,camera);
     u.clip.value.set(camera.near,camera.near/camera.far);
     u.rain.value=weather.level;
-    const v=u.axis.value.set(0,1,0).transformDirection(camera.matrixWorldInverse);
+    const v=u.axis.value.set(0,1,0);
+    if(direction)v.copy(direction);
+    v.transformDirection(camera.matrixWorldInverse);
     const m=camera.projectionMatrix.elements;
     v.set(v.x*m[0]*.5,v.y*m[5]*.5,v.z).multiplyScalar(velocity*.010);
     bright(soft);

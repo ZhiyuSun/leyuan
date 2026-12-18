@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import {Motion,clamp,ease,HEIGHTS} from './motion.js';
+import {makeRoute} from './coaster-route.js';
+import {CoasterMotion,makeCoaster} from './coaster.js';
 import {makeCity} from './city.js';
 import {makeTower} from './tower.js';
 import {makeAir} from './air.js';
@@ -22,25 +24,52 @@ const read=(key,fallback)=>{
 const save=(key,value)=>{try{localStorage.setItem('littleGhost.'+key,JSON.stringify(value))}catch{}};
 let record=read('best',0),muted=read('silent',false);
 let comfort=read('comfort',matchMedia('(prefers-reduced-motion: reduce)').matches);
-let sim=new Motion(),scene,camera,renderer,rider,updatePark,updateGuests,updateCity,updateTower,updateAir,updateBay;
+let route,updateCoaster,sim,towerChoice=new Motion();
+let circuits=read('circuits',0);
+const onRail=()=>sim instanceof CoasterMotion;
+let scene,camera,renderer,rider,updatePark,updateGuests,updateCity,updateTower,updateAir,updateBay;
 const seatAxis=new THREE.Vector3(1,0,0);
 const lean=new THREE.Quaternion();
 let autoOverride=null,updateWeather,weatherLevel=0;
 let stormOverride=read('storm',null);
-const storm=()=>stormOverride??sim.high;
+const storm=()=>!onRail()&&(stormOverride??sim.high);
 let time=0,previous=0,view=null,moving=null,lastText='',yaw=0,pitch=0,targetYaw=0,targetPitch=null;
 let renderView,locked=false,menuTime=0,touched=false;
 const keys=new Set();
 const menu=()=>sim.phase==='menu';
 const ended=()=>sim.phase==='finish';
 const helpOpen=()=>panel.open;
+function selectRide(ride){
+  const coaster=ride==='coaster';
+  if(sim&&!onRail())towerChoice=new Motion(sim.top,sim.automatic);
+  sim=coaster?new CoasterMotion(route):towerChoice;
+  app.dataset.ride=ride;
+  for(const button of document.querySelectorAll('[data-select]')){
+    button.setAttribute('aria-pressed',button.dataset.select===ride);
+  }
+  $('.ride-title').textContent=coaster?'海啸过山车':'高空跳楼机';
+  $('h1 small').textContent=coaster?'TIDAL COASTER':'DROP TOWER';
+  $('.coaster-summary').hidden=$('#railGuide').hidden=!coaster;
+  $('.selector').hidden=$('.modes').hidden=$('#towerGuide').hidden=coaster;
+  $('#altLabel').textContent=coaster?'最高点':'挑战高度';
+  $('#feat').textContent=coaster?'完整绕行 '+Math.round(route.length)+' 米':'双重坠落';
+  $('#startLabel').textContent=coaster?'登车出发':'开始挑战';
+  $('#rideLength').textContent=Math.round(route.length);
+  if(coaster)$('#rideTime').textContent=Math.round(sim.duration);
+  $('#rideHeight').textContent=Math.round(route.top);
+  $('#rideSpeed').textContent=Math.round(route.maxV*3.6);
+  resetView();menuTime=0;
+  pitch=coaster?0:4.5*DEG;
+  heightButtons();
+}
 function heightButtons(){
+  const selected=onRail()?towerChoice:sim;
   document.querySelectorAll('[data-height]').forEach(b=>{
-    b.setAttribute('aria-pressed',+b.dataset.height===sim.top);
+    b.setAttribute('aria-pressed',+b.dataset.height===selected.top);
   });
-  $('#storm').setAttribute('aria-checked',storm());
-  $('#auto').setAttribute('aria-checked',sim.automatic);
-  $('#best').textContent='最高纪录　'+(record?record+' m':'—');
+  $('#storm').setAttribute('aria-checked',stormOverride??selected.high);
+  $('#auto').setAttribute('aria-checked',selected.automatic);
+  $('#best').textContent=onRail()?'已乘坐　'+circuits+' 次':'最高纪录　'+(record?record+' m':'—');
 }
 function icon(id,svg,title){
   const btn=$(id);
@@ -59,7 +88,7 @@ function notice(msg){
 function showPanel(name){
   keys.clear();moving=null;
   for(const k of ['guide','paused','results'])$('#'+k).hidden=k!==name;
-  $('#summary').textContent='当前高度 '+Math.round(sim.height)+' m　·　目标 '+sim.top+' m';
+  $('#summary').textContent=onRail()?'已行驶 '+Math.round(sim.distance)+' / '+Math.round(route.length)+' m':'当前高度 '+Math.round(sim.height)+' m　·　目标 '+sim.top+' m';
   $('#continue').hidden=name==='results';
   $('.setting').hidden=name==='results';
   $('#home').hidden=name==='guide';
@@ -67,7 +96,7 @@ function showPanel(name){
   if(!panel.open)panel.showModal();
   panel.scrollTop=0;
   $(name==='results'?'#again':'#continue').focus({preventScroll:true});
-  audio.update({paused:!ended(),phase:sim.phase,t:sim.t,dt:0,height:sim.height,speed:0,look:yaw});
+  soundFrame(0,!ended());
 }
 function closePanel(){
   if(ended()){goHome();return}
@@ -80,15 +109,15 @@ function resetView(){
 }
 function goHome(){
   if(panel.open)panel.close();
-  sim=new Motion(sim.top,sim.automatic);menuTime=0;
-  resetView();refresh();heightButtons();
+  selectRide(app.dataset.ride);refresh();
 }
 function start(){
   if(panel.open)panel.close();
   if(!muted)audio.unlock();
   audio.cue('tap');
   resetView();
-  sim=new Motion(sim.top,sim.automatic);sim.start();
+  sim=onRail()?new CoasterMotion(route):new Motion(sim.top,sim.automatic);sim.start();
+  if(onRail())pitch=12*DEG;
   previous=performance.now();locked=false;
   refresh();
 }
@@ -108,6 +137,8 @@ function updateText(){
   const {phase,t,top,auto}=sim;
   let text='';
   if(phase==='lock')text=t<1.18?'正在放下安全压杆':'安全压杆已锁定';
+  if(phase==='dispatch'&&t<3)text='列车出站';
+  if(phase==='chain'&&t<3.8)text='链条提升';
   if(phase==='lift')text='上升中  ·  '+top+' m';
   if(phase==='tilt')text='座椅前倾';
   if(phase==='hold')text=auto?'等待随机释放…':'已到达 '+top+' 米塔顶';
@@ -117,7 +148,7 @@ function updateText(){
   if(phase==='dock')text='正在停靠';
   if(phase==='return')text='正在平稳返回';
   if(text!==lastText){$('#phase').textContent=text;lastText=text}
-  $('#looktip').hidden=phase!=='lift'||t>6.6||touched;
+  $('#looktip').hidden=!['lift','dispatch'].includes(phase)||t>6.6||touched;
   $('#actions').hidden=phase!=='hold'||auto;
   $('#cancelAuto').hidden=phase!=='hold'||!auto;
   $('#alt').textContent=Math.round(sim.height);
@@ -133,18 +164,19 @@ function refresh(){
     $('#menu').hidden=!menu();$('#game').hidden=menu()||ended();
     $('#help').hidden=!menu();$('#pause').hidden=menu()||ended();
     if(current==='menu'){resetView();menuTime=0;audio.clearShots()}
-    document.body.classList.toggle('fast',['drop','slip','hang','brake','rebound'].includes(current));
+    document.body.classList.toggle('fast',['drop','slip','hang','brake','rebound','dive','loop','turn','airtime','run'].includes(current));
     if(current==='tilt'){audio.cue('top');audio.cue('tilt')}
     if(current==='slip')audio.cue('slip');
     if(current==='hang')audio.cue('catch');
     if(current==='rebound')audio.cue('rebound');
     if(current==='drop')audio.cue('release');
-    if(current==='brake')audio.cue('land');
+    if(!onRail()&&current==='brake')audio.cue('land');
     if(current==='finish'){
-      record=Math.max(sim.top,record); save('best',record);
+      if(onRail())save('circuits',++circuits);
+      else{record=Math.max(sim.top,record);save('best',record)}
       audio.cue('finish');
-      $('#feat').hidden=!sim.high;
-      $('#finalAlt').textContent=sim.top;
+      $('#feat').hidden=!onRail()&&!sim.high;
+      $('#finalAlt').textContent=Math.round(sim.top);
       $('#finalSpeed').textContent=Math.round(sim.peak*3.6);
       showPanel('results');
     }
@@ -152,6 +184,9 @@ function refresh(){
   if(!menu()&&!ended())updateText();
 }
 function onInput(){
+  for(const button of document.querySelectorAll('[data-select]')){
+    button.onclick=()=>{selectRide(button.dataset.select);audio.cue('tap')};
+  }
   setSound();heightButtons();$('#comfort').checked=comfort;
   $('#comfort').onchange=e=>{comfort=e.target.checked;save('comfort',comfort)};
   document.querySelectorAll('[data-height]').forEach(b=>{
@@ -196,7 +231,7 @@ function onInput(){
   document.addEventListener('visibilitychange',()=>{
     keys.clear();moving=null;
     if(document.hidden&&!menu()&&!ended()&&!helpOpen())showPanel('paused');
-    if(document.hidden)audio.update({paused:true,phase:sim.phase});
+    if(document.hidden)soundFrame(0,true);
     previous=performance.now();
   });
   window.addEventListener('blur',()=>{keys.clear();moving=null});
@@ -224,6 +259,11 @@ function onInput(){
     if(k.startsWith('Arrow')){
       e.preventDefault();keys.add(k);
       if(menu()&&!e.repeat){
+        if(k==='ArrowLeft'||k==='ArrowRight'){
+          selectRide(onRail()?'tower':'coaster');
+          return;
+        }
+        if(onRail())return;
         const h=HEIGHTS,dir=k==='ArrowRight'||k==='ArrowUp'?1:-1;
         const v=h[(h.indexOf(sim.top)+dir+h.length)%h.length];sim=new Motion(v,autoOverride??undefined);heightButtons();
       }
@@ -260,7 +300,7 @@ function tuneResolution(dt){
   quickTime=slowTime=0;
   resize();
 }
-function draw(dt){
+function drawTower(dt){
   const {phase,t,height,top,speed}=sim;
   const wind=clamp(Math.abs(speed)/64),fall=clamp(-speed/(sim.high?91:41));
   const fast=phase==='drop'||phase==='brake';
@@ -305,14 +345,7 @@ function draw(dt){
       if(phase==='lock')angle+=4*Math.sin(t/2.25*Math.PI);
     }else{angle=11+ease(height/24)*10;fov+=narrow*10}
   }
-  if(keys.size&&!menu()){
-    const dx=Number(keys.has('ArrowLeft'))-Number(keys.has('ArrowRight'));
-    const dy=Number(keys.has('ArrowDown'))-Number(keys.has('ArrowUp'));
-    if(dx||dy)lookAt(dx*1.42*dt,dy*1.22*dt);
-  }
-  const alpha=1-Math.exp(-dt*((targetPitch===null&&!menu())?5.1:12.8));
-  yaw+=(targetYaw-yaw)*alpha;
-  pitch+=((targetPitch??(angle*DEG))-pitch)*alpha;
+  look(dt,angle*DEG);
   // Pivot the seat around the hip, then turn the head in the local frame.
   // This lets the rider see between the rails without looking into their lap.
   lean.setFromAxisAngle(seatAxis,-leanAngle);
@@ -324,14 +357,36 @@ function draw(dt){
   rider.group.position.set(0,eyeY+(menu()?.05:0),eyeZ);
   rider.group.quaternion.copy(lean);
   rider.update({time,lock,weight,wind});
+}
+function look(dt,defaultPitch){
+  if(keys.size&&!menu()){
+    const dx=Number(keys.has('ArrowLeft'))-Number(keys.has('ArrowRight'));
+    const dy=Number(keys.has('ArrowDown'))-Number(keys.has('ArrowUp'));
+    if(dx||dy)lookAt(dx*1.42*dt,dy*1.22*dt);
+  }
+  const alpha=1-Math.exp(-dt*((targetPitch===null&&!menu())?5.1:12.8));
+  yaw+=(targetYaw-yaw)*alpha;
+  pitch+=((targetPitch??defaultPitch)-pitch)*alpha;
+  return {pitch,yaw};
+}
+function draw(dt){
+  rider.group.visible=!onRail();
+  updateCoaster(time,sim,camera,comfort,angle=>look(dt,angle),menuTime);
+  if(onRail())camera.updateProjectionMatrix();
+  else drawTower(dt);
   const weather=updateWeather(sim,storm(),comfort,audio);
   weatherLevel=weather.level;
   wetness(weather.level);
-  updateGuests(time);
-  updateCity(time,camera);updateTower(time,camera,sim,menu());
+  updateGuests(time,camera);
+  updateCity(time,camera);updateTower(time,camera,sim,menu()&&!onRail());
   updateBay(time);updateAir(time,camera,sim,comfort,weather);
   updatePark(time,camera,weather);
-  renderView(scene,camera,weather,comfort?0:speed);
+  renderView(scene,camera,weather,comfort?0:sim.speed,sim.pose?.tangent);
+}
+function soundFrame(dt,paused){
+  const {phase,t,height,speed,top,distance,load,lateral,lap,auto}=sim;
+  audio.update({ride:app.dataset.ride,phase,t,height,speed,top,distance,load,lateral,lap,auto,
+    weather:weatherLevel,look:yaw,paused,dt});
 }
 function frame(now){
   const dt=Math.min(.12,Math.max(0,(now-previous)*.001));previous=now;
@@ -342,12 +397,12 @@ function frame(now){
     if(menu())menuTime+=dt;
     if(!menu()&&!ended()){
       sim.step(dt);
-      if(!locked&&sim.phase==='lock'&&sim.t>=1.15){audio.cue('lock');locked=true}
+      if(!onRail()&&!locked&&sim.phase==='lock'&&sim.t>=1.15){audio.cue('lock');locked=true}
       refresh();
     }
     draw(dt);
   }
-  audio.update({phase:sim.phase,t:sim.t,height:sim.height,speed:sim.speed,top:sim.top,lap:sim.lap,auto:sim.auto,weather:weatherLevel,look:yaw,paused:paused||document.hidden,dt});
+  soundFrame(dt,paused||document.hidden);
   requestAnimationFrame(frame);
 }
 function boot(){
@@ -358,12 +413,14 @@ function boot(){
   scene=new THREE.Scene();
   camera=new THREE.PerspectiveCamera(66,1,.055,5000);
   updatePark=park(scene,renderer);
+  route=makeRoute();
+  updateCoaster=makeCoaster(scene,route);
   updateCity=makeCity(scene);
   updateWeather=makeWeather(scene);
   updateTower=makeTower(scene);
   updateBay=bay(scene);
   updateAir=makeAir(scene);
-  updateGuests=makeGuests(scene);
+  updateGuests=makeGuests(scene,scene.getObjectByName('Tidal • loading platform'));
   rider=makeRider();scene.add(rider.group);
   resize();window.addEventListener('resize',()=>{resize();draw(0)});
   canvas.addEventListener('webglcontextlost',e=>{
@@ -371,8 +428,7 @@ function boot(){
     notice('图形设备正尝试恢复，请稍候');
   });
   canvas.addEventListener('webglcontextrestored',()=>{renderer.shadowMap.needsUpdate=true;draw(0)});
-  onInput();refresh();
-  pitch=3.8*DEG;
+  selectRide('coaster');onInput();refresh();
   draw(0);previous=performance.now();
   $('#loading').classList.add('ready');
   requestAnimationFrame(frame);
