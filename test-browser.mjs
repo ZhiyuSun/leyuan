@@ -19,7 +19,26 @@ try{
  await wait('#loading.ready');await page.waitForTimeout(550);await shot('cover');
  const select=async ride=>page.click('[data-select="'+ride+'"]');
  const active=async ride=>assert.equal(await page.getAttribute('#app','data-ride'),ride);
- await active('coaster');
+ await active('pendulum');
+ await page.click('#mapToggle');await wait('[data-pin="pendulum"]');await shot('park-map');
+ await page.click('[data-pin="pendulum"]');await active('pendulum');
+ await page.click('#start');await stage('lock');await stage('launch');
+ await page.mouse.move(540,346);await page.mouse.down();await page.mouse.move(550,158,{steps:12});await page.mouse.up();
+ await shot('orbit-suspended');await page.keyboard.press('r');
+ await stage('swing');await page.click('#pause');await wait('#paused');
+ const angle=await page.textContent('#angle');
+ await page.waitForTimeout(500);assert.equal(await page.textContent('#angle'),angle);
+ await page.click('#continue');
+ await stage('apex');await shot('orbit-apex');
+ await page.waitForFunction(()=>document.querySelector('#angle').textContent.includes('170°'),null,{timeout:175000});
+ await shot('orbit-170');await stage('brake');await stage('dock');await stage('finish');
+ assert.equal(await page.textContent('#finalAlt'),await page.textContent('#rideHeight'));
+ assert.equal(await page.textContent('#finalSpeed'),await page.textContent('#rideSpeed'));
+ await page.click('#again');await stage('lock');await page.click('#pause');await page.click('#home');
+ assert.match(await page.textContent('#best'),/1 次/);
+ await page.click('#mapToggle');await page.click('[data-pin="coaster"]');await active('coaster');
+ assert(Number(await page.textContent('#rideSpeed'))>100);
+ assert.match(await page.textContent('#best'),/0 次/);
  await page.click('#start');await stage('dispatch');await shot('first-row');
  await page.keyboard.press('p');await wait('#paused');
  await page.click('#comfort');await page.click('#continue');
@@ -36,6 +55,8 @@ try{
  assert.doesNotMatch(await page.textContent('#best'),/69/);
  await page.click('#help');assert(await page.isChecked('#comfort'));
  await page.click('#comfort');await page.click('#continue');
+ assert.equal(await page.getAttribute('[data-height="1000"]','aria-pressed'),'true');
+ await page.click('[data-height="600"]');
  assert.equal(await page.getAttribute('[data-height="600"]','aria-pressed'),'true');
  for(const name of ['#auto','#storm']){
    await page.click(name);assert.equal(await page.getAttribute(name,'aria-checked'),'false');
@@ -68,7 +89,9 @@ try{
  console.log('replay passed');
  await page.reload();await wait('#loading.ready');await select('tower');assert.match(await page.textContent('#best'),/600/);
  await page.setViewportSize({width:390,height:844});
- await page.click('[data-height="30"]');await select('coaster');
+ await page.click('[data-height="30"]');await select('pendulum');
+ assert.match(await page.textContent('#best'),/1 次/);
+ await page.click('#mapToggle');await shot('map-mobile');await page.click('[data-pin="coaster"]');
  await page.click('#start');await stage('dispatch');await page.click('#pause');await page.click('#home');
  await select('tower');assert.equal(await page.getAttribute('[data-height="30"]','aria-pressed'),'true');
  await page.click('#storm');await shot('portrait');

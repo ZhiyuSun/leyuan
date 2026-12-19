@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
+import {Box3,Group,Matrix4,Vector3} from 'three';
 import {makeRoute} from './src/coaster-route.js';
 import {CoasterMotion} from './src/coaster.js';
+import {buildTrack} from './src/coaster-track.js';
 
 const route=makeRoute(), {length,marks,at,travel,timeAt}=route;
 assert(Number.isFinite(length)&&length>0&&Number.isFinite(route.duration)&&route.duration>0);
@@ -11,11 +13,39 @@ for(const key of ['point',...axes]){
 }
 assert(at(marks.loopTop).normal.y<-.95,'The rider must be upside down at the top of the loop');
 assert(at(marks.loopEnd).normal.y>.9);
-assert(at(marks.crest).point.y-at(marks.valley).point.y>50);
+assert(at(marks.crest).point.y-at(marks.valley).point.y>177);
+assert(at(marks.loopTop).point.y>115);
+assert(route.maxV*3.6>200);
+const plunge=at(marks.under+5).tangent;
+assert(plunge.y<-.95&&Math.acos(-plunge.z)*180/Math.PI>103.9);
+
+// Outbound below the bridge, inbound upside down over the traffic.
+const low=at(marks.bridgeLow),high=at(marks.air);
+assert(Math.abs(low.point.z+325)<.1&&low.point.y<2);
+assert(Math.abs(high.point.z+325)<.1&&high.point.y>54);
+assert(at(marks.air-55).normal.y>.9&&at(marks.air-25).normal.x<-.9);
+assert(high.normal.y<-.99);
+assert(at(marks.air+25).normal.x>.9&&at(marks.air+55).normal.y>.9);
+const track=new Group(),update=buildTrack(track,route);
+const bridge=new Box3(new Vector3(-100,10,-336),new Vector3(125,44,-314));
+const matrix=new Matrix4(),bounds=new Box3();
+for(const mesh of track.getObjectByName('Tidal piers').children){
+  mesh.geometry.computeBoundingBox();
+  for(let i=0;i<mesh.count;i++){
+    mesh.getMatrixAt(i,matrix);
+    bounds.copy(mesh.geometry.boundingBox).applyMatrix4(matrix);
+    assert(!bounds.intersectsBox(bridge),'A support crosses the road or suspension cables');
+  }
+}
+update(marks.splash,'run',5.5);
+assert(track.getObjectByName('Tidal spray').visible);
+update(0,'lock',0);
+assert(!track.getObjectByName('Tidal spray').visible);
 
 const ds=.25;
 for(let s=0;s<length;s+=ds){
   const f=at(s), before=at(s-ds), after=at(s+ds);
+  assert(!bridge.containsPoint(f.point),'Track intersects the bridge');
   for(const axis of axes){
     assert(Math.abs(f[axis].length()-1)<1e-6);
     assert(before[axis].angleTo(f[axis])<.05,'Frame discontinuity at '+s+' m');
@@ -35,6 +65,7 @@ for(let s=0;s<length;s+=ds){
 
 for(const dt of [1/120,1/60,.12]){
   const m=new CoasterMotion(route), visited=new Set();
+  assert.equal(m.maxV,route.maxV);
   m.start();
   assert.equal(m.phase,'lock');
   let peak=0;

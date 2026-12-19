@@ -1,5 +1,6 @@
 import passengerTrack from './sounds/riders.mp3';
 import clips from './sounds/clips.json';
+import {hotelSound, wheelSound, closeHotel} from './scenic-audio.js';
 
 // The field recordings are embedded in the HTML. The mechanical sounds,
 // weather and score are synthesized on the Web Audio clock.
@@ -8,6 +9,10 @@ const between = (a, b) => a + Math.random() * (b - a);
 const glide = (param, value, now, seconds = 0.055) => {
   param.setTargetAtTime(value, now, seconds);
 };
+
+// The first drop starts in quiet air. Later shouts compete with wind and
+// wheels. Only these close takes get a lift, leaving breaths and laughs alone.
+const shoutDb = { dive: 1, liftOff: 1, rush: 3, shout: 3, whoop: 3, crowd: 3 };
 
 export class RideAudio {
   constructor() {
@@ -18,13 +23,38 @@ export class RideAudio {
 
   unlock() {
     const Context = window.AudioContext || window.webkitAudioContext;
-    if (!Context) return;
-    if (!this.ctx) {
-      // Some embedded browsers disallow an audio device. The ride still works.
-      try { this.ctx = new Context(); } catch { return; }
-      this.init();
+    if (!Context) return false;
+    if (this.ctx?.state === 'closed') {
+      this.ctx = this.hotel = this.ride = this.phase = this.marker = undefined;
+      this.shots.clear();
     }
-    if (this.ctx.state !== 'running') this.ctx.resume().catch(() => {});
+    const fresh = !this.ctx;
+    try {
+      if (fresh) this.ctx = new Context();
+      // Ask for output inside the gesture, before building the graph or
+      // decoding the passenger track. A declined resume is retried on tap.
+      const c = this.ctx;
+      if (c.state !== 'running') {
+        try { c.resume()?.catch(() => {}); } catch { /* may be interrupted */ }
+      }
+      if (fresh) this.init();
+      return true;
+    } catch (error) {
+      // Never leave a partial graph for update() to dereference each frame.
+      const failed = this.ctx;
+      this.ctx = undefined;
+      try { failed?.close()?.catch(() => {}); } catch {}
+      console.warn('音频未能启动，可点击喇叭重试。', error.name);
+      return false;
+    }
+  }
+
+  panner() {
+    if (this.ctx.createStereoPanner) return this.ctx.createStereoPanner();
+    // Older WebViews can still play the mix without spatial panning.
+    const mono = this.ctx.createGain();
+    mono.pan = this.ctx.createGain().gain;
+    return mono;
   }
 
   setEnabled(enabled) {
@@ -52,8 +82,11 @@ export class RideAudio {
 
   clearShots() {
     if (!this.ctx) return;
+    if (this.hotel) closeHotel(this);
+    this.foot = this.spoke = undefined;
     this.voiceUntil = 0;
     this.tooth = this.joint = this.rearJoint = undefined;
+    this.approach = undefined;
     this.trainMoving = false;
     const stopAt = this.ctx.currentTime + .055;
     for (const source of this.shots) source.stop(stopAt);
@@ -65,6 +98,7 @@ export class RideAudio {
         glide(bed.level, 0, this.ctx.currentTime, .018);
       }
       glide(this.gear.gain, 0, this.ctx.currentTime, .018);
+      glide(this.park.gain, 0, this.ctx.currentTime, .018);
     }
   }
 
@@ -91,7 +125,7 @@ export class RideAudio {
     this.voicesReady = this.loadVoices().catch(() => {
       console.warn('无法解码乘客录音，其他音效仍可播放。');
     });
-    this.seats = c.createStereoPanner();
+    this.seats = this.panner();
     this.seats.connect(this.mix);
     this.airBus = c.createGain();
     this.airBus.connect(this.mix);
@@ -137,7 +171,7 @@ export class RideAudio {
   channel(bus, gain, pan) {
     const node = this.ctx.createGain();
     node.gain.value = gain;
-    const stereo = this.ctx.createStereoPanner();
+    const stereo = this.panner();
     stereo.pan.value = pan;
     node.connect(stereo).connect(bus);
     return node;
@@ -204,7 +238,9 @@ export class RideAudio {
   async loadVoices() {
     const raw = atob(passengerTrack.slice(passengerTrack.indexOf(',') + 1));
     const bytes = Uint8Array.from(raw, ch => ch.charCodeAt(0));
-    this.voices = await this.ctx.decodeAudioData(bytes.buffer);
+    const c = this.ctx;
+    const voices = await c.decodeAudioData(bytes.buffer);
+    if (this.ctx === c) this.voices = voices;
   }
 
   // The sprite has silent guards between takes. Only play the requested
@@ -217,6 +253,10 @@ export class RideAudio {
     src.buffer = this.voices;
     const rate = between(.973, 1.018);
     src.playbackRate.value = rate;
+    if (!distant && shoutDb[name]) {
+      const db = this.ride === 'pendulum' ? 4 : shoutDb[name];
+      gain *= 10 ** (db / 20);
+    }
     const channel = this.channel(distant ? this.park : this.seats, gain, pan);
     if (distant) src.connect(this.filter('lowpass', 2200, -.5)).connect(channel);
     else {
@@ -243,12 +283,12 @@ export class RideAudio {
         cues.push([between(.16, .26), left ? 'dive' : 'liftOff', side * .32, strength]);
         if (top >= 300 && !lap) {
           cues.push([between(3.23, 3.66), left ? 'rush' : 'shout', -side * .42, .54]);
-          cues.push([top === 600 ? between(6.91, 7.53) : 5.93, 'crowd', side * .16, .48]);
+          cues.push([top === 1000 ? between(8.74, 9.18) : top === 600 ? between(6.91, 7.53) : 5.93, 'crowd', side * .16, .48]);
         }
       } else if (phase === 'rebound') {
         cues.push([between(.23, .38), 'whoop', .46, .43]);
       } else if (phase === 'brake') {
-        if (top >= 300 && !lap) cues.push([top === 600 ? 2.04 : 1.57, 'laugh', -.41, .18]);
+        if (top >= 300 && !lap) cues.push([top === 1000 ? 3.51 : top === 600 ? 2.04 : 1.57, 'laugh', -.41, .18]);
         else if (top >= 100) cues.push([.67, 'relief', .27, .15]);
       }
     }
@@ -288,6 +328,9 @@ export class RideAudio {
   }
 
   cue(name) {
+    // Native Toy audio already contains all ride cues. Live UI taps remain
+    // responsive without doubling a whistle, impact, or scream.
+    if (this.interactionsOnly && name !== 'tap') return;
     if (!this.ctx || !this.enabled || this.paused) return;
     const now = this.ctx.currentTime;
     switch (name) {
@@ -354,13 +397,13 @@ export class RideAudio {
     }
   }
 
-  airflow(now, height, side, rush, high, air, weather, braking) {
+  airflow(now, height, side, rush, high, air, weather, braking, spread = .19) {
     for (let i = 0; i < 2; i++) {
       const direction = i ? 1 : -1;
       const gust = 1 + .127 * Math.sin(now * 2.7 + i) + .072 * Math.sin(now * 5.1)
         + rush * .09 * Math.sin(1.17 * height + i);
       glide(this.wind[i].frequency, (140 + 275 * high + 1530 * rush) * gust, now);
-      glide(this.wind[i].level, air * (.09 + .164 * high + .39 * rush) * gust * (1 + .19 * side * direction), now);
+      glide(this.wind[i].level, air * (.09 + .164 * high + .39 * rush) * gust * (1 + spread * side * direction), now);
       glide(this.murmur[i].level, 0.116 + 0.026 * Math.sin(now * 2.6 + i), now);
     }
     glide(this.rain.level, weather * air * .017, now);
@@ -462,13 +505,13 @@ export class RideAudio {
     }
   }
 
-  coaster({ phase, enter, t, now, height, top, look, v, distance, load, lateral }) {
+  coaster({ phase, enter, crossed, t, now, height, top, look, v, distance, load, lateral }) {
     const crest = phase === 'crest';
     const chain = phase === 'chain' ? 1 : crest ? 1 - unit((t - .7) / 1.05) : 0;
     const braking = phase === 'brake';
     const powered = phase === 'dispatch' || phase === 'dock';
     const drive = powered ? .46 * unit(v / 3) : chain;
-    const rush = unit(v / 35), rolling = unit(v / 5);
+    const rush = unit(v / 55), rolling = unit(v / 5);
     const weight = unit(Math.abs(load) / 4);
     const bend = unit(Math.abs(lateral) * 3 + (phase === 'turn' ? .58 : 0));
     const high = unit(height / Math.max(1, top)), side = Math.sin(look);
@@ -492,9 +535,6 @@ export class RideAudio {
     this.background(now, look, park, phase);
     this.contacts(now, distance, v, chain, weight, rush);
 
-    // Trigger short gestures against simulated time. Never replay a backlog
-    // when returning from mute or resuming in the middle of a phase.
-    const crossed = s => (enter || this.trainTime < s) && t >= s && t - s < .25;
     if (phase === 'lock') {
       if (crossed(1.18)) this.cue('lock');
     } else if (phase === 'dispatch' && crossed(0)) {
@@ -511,12 +551,23 @@ export class RideAudio {
       if (enter) this.firstDive = !this.firstDive;
       if (crossed(.24)) this.reaction(this.firstDive ? 'dive' : 'liftOff', -.32, .47);
       if (crossed(3.42)) this.reaction(this.firstDive ? 'shout' : 'rush', .4, .46);
+      // The train passes under the bridge deck on the outbound dive.
+      if (crossed(8.48)) {
+        this.hit(now, 634, 89, .87, .75, -.36, 'noise', this.station, .26);
+        this.hit(now + .13, 107, 46, .18, .72, .19, 'sine', this.mix, .14);
+      }
     } else if (phase === 'loop') {
-      if (crossed(1.34)) this.reaction('whoop', -.38, .44);
-      if (crossed(4.32)) this.reaction('crowd', .22, .39);
+      if (crossed(1.84)) this.reaction('whoop', -.38, .44);
+      if (crossed(5.26)) this.reaction('crowd', .22, .39);
     } else if (phase === 'airtime') {
       if (crossed(.4)) this.reaction('gasp', .21, .19);
+      if (crossed(.92)) this.flyby(now, .73, -1);
       if (crossed(1.52)) this.reaction(this.firstDive ? 'rush' : 'shout', -.4, .36);
+    } else if (phase === 'run' && crossed(4.26)) {
+      for (const d of [-1, 1]) {
+        this.hit(now+.07*d+.07,2160,410,.64,2.77,.84*d,'noise',this.mix,1.09);
+        this.hit(now+.24,734,158,.42,2.39,.63*d,'noise',this.mix,1.13);
+      }
     } else if (braking) {
       if (crossed(0)) {
         this.hit(now, 160, 62, .13, .55);
@@ -530,38 +581,152 @@ export class RideAudio {
       this.latch(now + .48, .44, -.45);
     }
     this.trainMoving = v > 0;
-    this.trainTime = t;
     this.listen(now, side, rush);
   }
 
+  // The fixed platform travels from the leading ear to the trailing ear.
+  // The broad reflection peaks under the rider just as the arm goes vertical.
+  flyby(now, rush, side) {
+    const pan = this.panner();
+    pan.connect(this.station);
+    pan.pan.setValueAtTime(side, now);
+    pan.pan.linearRampToValueAtTime(-side, now + .4);
+    this.hit(now, between(1450, 1940), 214, .48 * rush, .66, 0, 'noise', pan, .17);
+    this.hit(now + .05, 262, 64, .79 * rush, .83, 0, 'noise', pan, .14);
+  }
+
+  pendulum({ phase, crossed, t, elapsed, now, height, top, look, v, load, lateral, angle, omega, spin }) {
+    // Project travel onto the rider's right axis, allowing for both the
+    // gondola's rotation and a head turn. Seatmates rotate with the rider.
+    const side = Math.sin(spin + look) * Math.tanh(omega * 5);
+    const rush = unit(v / 46), high = unit(height / Math.max(top, 1));
+    const turning = unit((Math.abs(angle) - 1.12) / .45) * (1 - unit(Math.abs(omega) / .32));
+    const air = 1 - .86 * turning;
+    this.airflow(now, height, side, rush, high * .53, air, 0, false, .56);
+
+    // The motor pulls hardest through the lower arc. The hum follows the
+    // shaft speed while the low bearing noise responds to seat pressure.
+    const braking = phase === 'brake';
+    const drive = unit(Math.abs(omega) * 3.3) * (.26 + .74 * Math.cos(angle) ** 2) * air;
+    const loadNoise = unit((load - .5) / 3.4);
+    const friction = .11 * unit(Math.abs(lateral) * 2) + (braking ? .23 : 0);
+    glide(this.gear.gain, drive * (braking ? .021 : .038), now);
+    glide(this.hum.frequency, 38 + Math.abs(omega) * 42, now);
+    glide(this.motor.level, drive * (.19 + .41 * loadNoise), now);
+    glide(this.motor.frequency, 89 + rush * 107 + 26 * loadNoise, now);
+    glide(this.brake.level, drive * friction, now);
+    glide(this.brake.frequency, 294 + 334 * rush + 37 * Math.sin(spin), now);
+    const chest = Math.sin(elapsed * 2.43);
+    glide(this.breath.level, turning * (.046 + .056 * chest ** 2), now);
+    glide(this.breath.frequency, 971 + 276 * chest, now);
+    const park = phase === 'launch' ? 1 - unit(t / 3) : braking ? unit((t - 16) / 5) :
+      phase === 'swing' || phase === 'apex' ? .09 * unit((12 - height) / 8) : 1;
+    this.background(now, look + spin, park, phase);
+
+    // Predict a crossing rather than starting a sound on a timer. Swings
+    // lengthen as the arm rises and shorten as the drive winds down.
+    const approach = angle + omega * .18;
+    if (v > 8 && this.approach !== undefined && (this.approach < 0) !== (approach < 0)) {
+      this.flyby(now, rush, side);
+      if (!this.highTurns && v > 14 && v < 20) this.reaction('whoop', -.41, .32);
+      if (braking && v > 22) this.reaction('crowd', .24, .31);
+      if (braking && v < 13) this.reaction('laugh', -.31, .19);
+    }
+    this.approach = approach;
+    if (phase === 'lock') {
+      if (crossed(1.18)) this.cue('lock');
+      if (crossed(1.4)) {
+        this.hit(now, 1180, 375, .24, 1.82, .42, 'noise', this.station, .15);
+        this.hit(now, 143, 286, .32, 1.86, -.36, 'noise', this.station, .54);
+      }
+      if (crossed(3.24)) this.latch(now, .47, -.41);
+    } else if (phase === 'launch') {
+      if (crossed(.04)) this.hit(now, 65, 113, .069, 1.81, -.15, 'triangle', this.mix, .38);
+      if (crossed(1.51)) this.reaction(this.swingTake ? 'startle' : 'gasp', .36, .16);
+    } else if (phase === 'swing') {
+      // First negative load and first near-inverted return. Leave the other
+      // arcs to the wind so the passengers don't repeat on every cycle.
+      if (this.highTurns === 1 && crossed(.28)) this.reaction(this.swingTake ? 'liftOff' : 'rush', .34, .42);
+      if (this.highTurns === 4 && crossed(1.03)) this.reaction(this.swingTake ? 'shout' : 'rush', .38, .42);
+      if (this.highTurns === 3 && crossed(.49)) this.reaction(this.swingTake ? 'dive' : 'shout', -.29, .46);
+    } else if (phase === 'apex') {
+      if (crossed(.43) && this.highTurns % 2) this.pulse(now, .62);
+      if (this.highTurns >= 3 && crossed(.95)) {
+        this.latch(now, .43, -.38);
+        this.hit(now + .044, 167, 42, .133, 1.17, .32, 'triangle', this.mix, .031);
+      }
+      if (crossed(.98)) {
+        this.hit(now, between(483, 631), 267, .09, .64, -.47, 'noise', this.mix, .09);
+        if (this.highTurns === 1) this.reaction('intake', .07, .15);
+      }
+    } else if (phase === 'dock') {
+      if (crossed(0)) this.hit(now, 443, 1360, .29, 1.55, -.41, 'noise', this.station, .31);
+      if (crossed(1.54)) this.hit(now, 118, 49, .103, .52);
+      if (crossed(1.6)) {
+        this.latch(now, .67, .43);
+        this.latch(now + .12, .53, -.46);
+      }
+      if (crossed(2.23)) this.reaction('relief', .27, .13);
+    }
+    this.listen(now, Math.sin(look), rush);
+  }
+
   update({ ride = this.ride ?? 'tower', phase = 'menu', t = 0, height = 0, speed = 0, look = 0, paused = false,
-    top = 60, auto = false, lap = 0, weather = 0, distance = 0, load = 1, lateral = 0 }) {
+    top = 60, auto = false, lap = 0, weather = 0, distance = 0, load = 1, lateral = 0,
+    elapsed = 0, angle = 0, omega = 0, spin = 0, comfort = false }) {
     if (!this.ctx) return;
+    if (this.interactionsOnly) {
+      if (this.paused !== paused) {
+        this.paused = paused;
+        this.fade();
+        if (paused) this.clearShots();
+      }
+      return;
+    }
     if (ride !== this.ride) {
       if (this.ride) this.clearShots();
       this.ride = ride;
       this.phase = this.marker = undefined;
+      this.highTurns = 0;
+    }
+    const enter = phase !== this.phase;
+    if (ride === 'pendulum' && enter) {
+      if (phase === 'lock' || phase === 'menu') this.highTurns = 0;
+      if (phase === 'lock') this.swingTake = !this.swingTake;
+      if (phase === 'apex') this.highTurns++;
     }
     if (this.paused !== paused) {
       this.paused = paused;
       this.fade();
       if (paused) this.clearShots();
     }
+    const timed = ride === 'coaster' || ride === 'pendulum' || ride === 'wheel' || ride === 'haunted';
     if (paused || !this.enabled || this.ctx.state !== 'running') {
-      if (ride === 'coaster') {
+      if (timed) {
         this.phase = phase;
-        this.trainTime = t;
+        this.phaseTime = t;
       }
       return;
     }
     const now = this.ctx.currentTime;
     const v = Math.abs(speed);
-    const enter = phase !== this.phase;
-    if (ride === 'coaster') {
-      if (enter && this.phase && (phase === 'menu' || (phase === 'lock' && this.phase !== 'menu'))) {
+    if (timed) {
+      const first = ride === 'wheel' ? 'boarding' : ride === 'haunted' ? 'lobby' : 'lock';
+      if (enter && this.phase && (phase === 'menu' || (phase === first && this.phase !== 'menu'))) {
         this.clearShots();
       }
-      this.coaster({ phase, enter, t, now, height, top, look, v, distance, load, lateral });
+      // Trigger against simulation time, skipping stale cues on slow frames.
+      const crossed = s => (enter || this.phaseTime < s) && t >= s && t - s < .25;
+      if (ride === 'coaster') {
+        this.coaster({ phase, enter, crossed, t, now, height, top, look, v, distance, load, lateral });
+      } else if (ride === 'pendulum') {
+        this.pendulum({ phase, crossed, t, elapsed, now, height, top, look, v, load, lateral, angle, omega, spin });
+      } else if (ride === 'wheel') {
+        wheelSound(this, { phase, crossed, now, height, top, look, v, angle });
+      } else {
+        hotelSound(this, { phase, crossed, elapsed, now, look, v, distance, comfort });
+      }
+      this.phaseTime = t;
       this.phase = phase;
       return;
     }
@@ -573,13 +738,26 @@ export class RideAudio {
     const falling = phase === 'drop' || braking;
     const hanging = phase === 'hang';
     const tension = auto || hanging || (top >= 300 && tilted);
-    const rush = (.51 * unit(v / 39) + .49 * unit(v / 93)) * (moving ? .58 : 1);
+    const rush = (.51 * unit(v / 39) + .49 * unit(v / (top===1000?119:93))) * (moving ? .58 : 1);
     // A short acoustic vacuum after the safety catch makes the wind's
     // return during freefall more distinct without increasing peak gain.
-    const air = hanging ? .049 : suspended ? (auto ? .27 : .56) :
+    const air = top === 1000 && (phase === 'hold' || phase === 'tilt') ? .11 : hanging ? .049 : suspended ? (auto ? .27 : .56) :
       phase === 'drop' ? .16 + .84 * unit(t / .65) : 1;
     const power = moving ? unit(v / 2.2) : 0;
     const side = Math.sin(look);
+    if (enter && tilted && top === 1000) {
+      // The nearest point comes just after the seat tips over. Doppler
+      // shift and a moving source give the flyby a direction in headphones.
+      const flyby = this.panner();
+      flyby.connect(this.mix);
+      flyby.pan.setValueAtTime(-.88, now);
+      flyby.pan.linearRampToValueAtTime(-.51, now + 2.43);
+      flyby.pan.linearRampToValueAtTime(.55, now + 4.12);
+      flyby.pan.linearRampToValueAtTime(.86, now + 5.7);
+      this.hit(now + .6, 1430, 440, .31, 5.2, 0, 'noise', flyby, 2.72);
+      this.hit(now + .6, 347, 106, .63, 5.7, 0, 'noise', flyby, 2.81);
+      this.hit(now + 1.7, 194, 125, .024, 3.4, 0, 'sine', flyby, 1.62);
+    }
     if (enter && (tilted || suspended)) {
       this.nextPulse = now + (hanging ? .38 : .15);
       this.nextCreak = now + between(.58, 1.14);

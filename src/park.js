@@ -1,6 +1,7 @@
 import * as T from 'three';
+import {BASE} from './pendulum-motion.js';
+import {buildHotel,byHotel} from './hotel-exterior.js';
 import {horizon} from './horizon.js';
-import {makeWheel} from './rides.js';
 import {plazaMaterial,deckMaterial,makeGarden,makeFountain,stallWindow} from './grounds.js';
 import {finish as surfaceFinish} from './finishes.js';
 
@@ -112,24 +113,27 @@ export function park(scene,renderer){
   scene.add(new T.HemisphereLight(0xd7e6f5,0xada292,1.95));
   const sunset=new T.DirectionalLight(0xffdeb0,2.05);
   sunset.position.set(21,42,-87);
-  sunset.castShadow=true;sunset.shadow.mapSize.set(3072,3072);
+  // Keep the single static depth map smaller on touch-first devices.
+  const shadowSize=matchMedia('(pointer: coarse)').matches?2048:3072;
+  sunset.castShadow=true;sunset.shadow.mapSize.set(shadowSize,shadowSize);
   const sc=sunset.shadow.camera;
   Object.assign(sc,{left:-90,right:90,bottom:-80,top:80,near:.5,far:232});
   sunset.shadow.normalBias=.07;sunset.shadow.bias=-.00024;sunset.shadow.radius=2.3;sc.updateProjectionMatrix();
   scene.add(sunset);
   const fill=new T.DirectionalLight(0xffedda,.57);fill.position.set(25,12,28);scene.add(fill);
   landscaping(scene,rand);
-  const {add,bar,bulb,ao,finish}=batch(scene);
+  const parts=batch(scene);
+  buildHotel(parts);
+  const {add,bar,bulb,ao,finish}=parts;
   add(box,0x6e665b,0,-2.15,32,211.96,4.25,211.96);
-  const wheel=makeWheel();
-  wheel.group.position.set(-31,0,-47);wheel.group.rotation.y=.35;
-  scene.add(wheel.group);
-  ao(-31,-47,27,16);ao(40,-53,80,35);
+  ao(40,-53,80,35);
   const garden=makeGarden({add,bar,ao});
+  const swingPlaza=(x,z)=>Math.abs(x-BASE.x)<22&&Math.abs(z-BASE.z)<31;
   function tree(x,z,h=3+rand()*4){
     const green=pick([0x88a370,0x94af7a,0xa9b079,0xa0b679,0xa9ac76,0x739773]);
     const rotation=rand()*4, variations=[rand(),rand(),rand()];
-    if(z < -57 && x > -32 && x < 90) return;
+    if(swingPlaza(x,z)||byHotel(x,z)||(z < -57 && x > -32 && x < 90)) return;
+    if(Math.hypot(x+51,z+50.8)<9.7+h*.37||Math.hypot(x+12,z+53)<6+h*.37)return;
     garden.tree(x,z,h,green,rotation,variations);
   }
   for(let i=0;i<330;i++){
@@ -197,6 +201,7 @@ export function park(scene,renderer){
   const coffee=stallWindow('海 湾 咖 啡','#243e37');
   const gelato=stallWindow('手 工 冰 淇 淋','#763633');
   function shop(x,z,col,size=1){
+    if(swingPlaza(x,z))return;
     const h=3.6*size;
     const close=Math.hypot(x,z)<32;
     ao(x,z,10*size,9*size);
@@ -251,7 +256,8 @@ export function park(scene,renderer){
     add(tube,ivory,x,top+1,z,.062,2.15,.062);
     add(box,c,x+.68,top+1.71,z,1.36,.78,.052);bulb(x,top+2.08,z,.15);
   }
-  tent(-13,-52,6.6,red,5);tent(-51,-50,9.7,red,6);
+  tent(-31,-47,8,0x4770a9,6.4);
+  tent(-12,-53,6,red,5);tent(-51,-50.8,9.7,red,6);
   tent(-53,-35,6,honey,3.5);tent(-72,-36,9,aqua,5);
   tent(26,-22,7.4,red,4.5);tent(54,-4,9,0x966cf4,4);tent(-31,10,7.2,aqua,5);
   tent(25,20,8,pink,5);tent(76,-21,8,red,5);tent(12,52,9,honey,5);
@@ -281,7 +287,7 @@ export function park(scene,renderer){
     if((Math.abs(x)<6&&z>=-17&&z<0)||Math.hypot(x,z)<6||Math.hypot(x,z+23)<5.5)continue;
     const h=1.42+rand()*.4, shirt=pick([...palette,ivory,navy]),skin=pick([0xf7996c,0xffcc97,0xd68864]);
     const hair=pick([navy,0x6e455b,0x623741,honey]);
-    if(Math.hypot(x,z)<20)continue;
+    if(Math.hypot(x,z)<20||swingPlaza(x,z))continue;
     add(tube,shirt,x,.63*h,z,.186,h*.382,.131);
     for(const k of [-.096,.096])add(tube,navy,x+k,.234*h,z,.078,.472*h,.084);
     add(distant,skin,x,.894*h,z,.116,.144,.128);
@@ -365,7 +371,7 @@ export function park(scene,renderer){
   return function update(t,camera,weather){
     scene.fog.near=105+camera.position.y*.72;
     scene.fog.far=1330+camera.position.y*.63;
-    sky(t,camera,weather); wheel.update(t);fountain(t,camera);
+    sky(t,camera,weather);fountain(t,camera);
     floats.forEach(({g,y,x},i)=>{
       g.position.y=y+1.75*sin(t*.26+i*3);
       g.position.x=x+3.6*sin(t*.112+i);

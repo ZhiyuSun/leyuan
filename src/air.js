@@ -1,4 +1,6 @@
 import * as T from 'three';
+import {Motion,TOWER_TOP} from './motion.js';
+import {flight} from './flight.js';
 
 // A soft bank of billowing cloudlets. Each wisp has a real position so
 // the two banks split and pass above the seat when it climbs through them.
@@ -30,6 +32,7 @@ function mist(rand) {
   return tex;
 }
 export function makeAir(scene) {
+  const fly=flight(scene);
   let seed=471;
   const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
   const tex=mist(rand),clouds=[];
@@ -57,6 +60,16 @@ export function makeAir(scene) {
   bank(-27,363,-134,111,8,.68);
   bank(25,370,-14,51,5,.49);
   bank(4,370,-8,24,6,.37);
+  // A break in the high deck frames the bay through the centre of the ring.
+  for(const f of [-1,1]){
+    bank(217*f,725,-112,188,7,.83);
+    bank(334*f,733,-396,284,6,.87);
+    bank(385*f,691,280,255,6,.72);
+    bank(62*f,760,-53,58,4,.61);
+  }
+  bank(6,736,-280,181,8,.89);
+  bank(-17,751,-16,42,6,.55);
+  bank(7,747,-5,18,4,.43);
   // Thin water droplets blurred along the vertical axis by relative speed.
   const count=380,coords=new Float32Array(count*6),origins=[];
   for(let i=0;i<count;i++){
@@ -79,12 +92,14 @@ export function makeAir(scene) {
   return (t,cam,m,comfort,{level,flash})=>{
     travel=(travel+Math.max(0,t-prior)*13.2*level)%30;
     prior=t;
+    fly(m);
     const alt=cam.position.y;
+    const scale=m instanceof Motion&&m.phase!=='menu'?Math.min(1,Math.max(0,(alt-50)/95)):0;
     for(const {sprite,X,Y,Z,radius,opacity} of clouds){
       const x=X+Math.sin(t*.026+Y*.13)*Math.min(23,radius*.36);
       sprite.position.x=x;
       const r=Math.hypot(x,Z),d=Math.hypot(r,Y-alt);
-      const scale=Math.min(1,Math.max(0,(alt-50)/95));
+      if(!scale||(Y>600&&m.top!==TOWER_TOP)){sprite.visible=false;continue}
       sprite.visible=scale>0&&d>radius*.08;
       if(!sprite.visible)continue;
       sprite.scale.set(radius,radius*(.42+.55*Math.abs(Y-alt)/d),1);

@@ -2,7 +2,8 @@
 // carriage's, relative to the loading dock. The seat has a separate pivot.
 export const clamp=(v,min=0,max=1)=>Math.min(max,Math.max(min,v));
 export function ease(x){x=clamp(x);return x*x*(3-2*x)}
-export const HEIGHTS=[30,60,100,300,600];
+export const HEIGHTS=[30,60,100,300,600,1000];
+export const TOWER_TOP=HEIGHTS[HEIGHTS.length-1];
 const G=9.81;
 const after={lock:'lift',tilt:'hold',slip:'hang',hang:'drop',drop:'brake',rebound:'drop',bounce:'dock',dock:'finish',return:'menu'};
 
@@ -13,21 +14,22 @@ function plunge(from,to,fraction){
 }
 
 export class Motion {
-  constructor(top=600,automatic=top>=300){
+  constructor(top=TOWER_TOP,automatic=top>=300){
     this.top=top;this.automatic=automatic;this.high=top>=300;
     this.phase='menu';this.t=this.height=this.speed=this.peak=this.elapsed=this.lap=0;
     this.auto=false;this.delay=Infinity;
-    this.liftTime=this.high?(top===600?29:21):8.4+top*.14;
+    this.liftTime=this.high?(top===1000?34:top===600?29:21):8.4+top*.14;
     this.pull=this.high?4.2:1.95;
     this.tiltTime=2.8;
-    this.tiltAngle=top===600?56:top===300?48:top===100?26:top===60?15:8;
+    this.flyAt=2.25+this.liftTime+this.tiltTime+.45;
+    this.tiltAngle=top===1000?63:top===600?56:top===300?48:top===100?26:top===60?15:8;
     this.slipTime=.96;
     this.jolt=0;this.gap=0;
     this.firstStop=this.high?6:1;
     this.primary=plunge(top,this.firstStop,this.high?.73:.68);
     // At the first stop a pneumatic launch hands over to a ballistic climb.
     // Solve for the powered portion so both velocity and position match.
-    this.kick=top===600?102:57;
+    this.kick=top===1000?179:top===600?102:57;
     this.thrust=24;
     this.launchV=Math.sqrt(2*this.kick/(1/this.thrust+1/G));
     this.powered=this.launchV/this.thrust;

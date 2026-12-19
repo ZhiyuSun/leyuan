@@ -1,0 +1,10 @@
+# Generated locally from the game, master soundtrack and selected edit.
+/assets/scene.js
+/audio/*.wav
+/audio/edit.json
+/out/
+/qa/*
+!/qa/review_log.md
+!/qa/mix.json
+!/qa/text.json
+__pycache__/

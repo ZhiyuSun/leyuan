@@ -33,6 +33,13 @@ export function horizon(scene,random,renderer){
       return s;
     }
     vec3 sunDir=normalize(vec3(.125,.061,-1.));
+    // The water mesh ends a few kilometres offshore. Blend both shaders
+    // into the same haze, with a broken cloud deck under high viewpoints.
+    vec3 offshoreHaze(vec3 d){
+      float light=exp(-3.1*length(d.xz-sunDir.xz));
+      vec3 mist=mix(vec3(.58,.64,.685),vec3(1.,.784,.59),light);
+      return mix(mist,vec3(.34,.415,.485),storm);
+    }
     float dither(){return fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.005837))))-.5;}
   `;
   const output=`
@@ -111,6 +118,8 @@ export function horizon(scene,random,renderer){
           c=mix(c,m,1.-smoothstep(ridge-.0007,ridge+.001,d.y));
         }
       }
+      float distanceHaze=smoothstep(.041,.18,-d.y*1000./max(100.,cameraPosition.y))*smoothstep(180.,650.,cameraPosition.y);
+      c=mix(c,offshoreHaze(d),distanceHaze);
       c+=flash*vec3(.27,.34,.41)*(.65+f);
     `+output
   }));
@@ -168,6 +177,8 @@ export function horizon(scene,random,renderer){
       }
       vec3 mist=mix(vec3(.857,.721,.603),vec3(.347,.414,.474),storm);
       c=mix(c,mist,smoothstep(855.,2390.,range)*.78);
+      float distanceHaze=smoothstep(1980.,2900.,range)*smoothstep(180.,650.,cameraPosition.y);
+      c=mix(c,offshoreHaze(d),distanceHaze);
       c+=flash*vec3(.105,.148,.174);
     `+output
   }));
@@ -175,11 +186,35 @@ export function horizon(scene,random,renderer){
   sea.position.y=waterY;
   sea.renderOrder=1;
   scene.add(sea);
+
+  // Real altitude, including over the headlands. An opening above the
+  // harbour keeps the downward view of the rails and the city clear.
+  const cloudDeck=new T.Mesh(new T.PlaneGeometry(9800,9800),new T.ShaderMaterial({
+    uniforms,vertexShader,transparent:true,depthWrite:false,
+    fragmentShader:common+`
+    void main(){
+      vec3 d=normalize(world-cameraPosition);
+      float r=length(world.xz);
+      float weight=smoothstep(712.,813.,cameraPosition.y)*smoothstep(235.,550.,r)*(1.-smoothstep(2200.,4740.,r));
+      vec2 uv=world.xz*vec2(.0042,.0063)+vec2(43.-clock*.012,15.);
+      float f=fbm(uv);
+      float rim=fbm(uv+.12*sunDir.xz);
+      float tint=clamp(.27+.74*(f-.35)+3.*(f-rim),0.,1.);
+      vec3 c=mix(vec3(.54,.593,.676),vec3(1.,.937,.854),tint);
+      c=mix(c,offshoreHaze(d),.65*smoothstep(850.,3400.,r));
+      gl_FragColor=sRGBTransferEOTF(vec4(c+dither()/255.,weight*smoothstep(.247,.55,f)));
+      #include <colorspace_fragment>
+    }`
+  }));
+  cloudDeck.rotation.x=-Math.PI/2;
+  cloudDeck.position.y=700;cloudDeck.renderOrder=2;
+  scene.add(cloudDeck);
   return (time,cam,{level=0,flash=0}={})=>{
     uniforms.storm.value=level;
     uniforms.flash.value=flash;
     uniforms.clock.value=time;
     sky.position.copy(cam.position);
+    cloudDeck.visible=cam.position.y>712;
     reflection.update(time,cam);
   };
 }

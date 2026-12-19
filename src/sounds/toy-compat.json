@@ -1,0 +1,135 @@
+{
+  "test": {
+    "start": 0,
+    "duration": 1.4
+  },
+  "menu": {
+    "start": 1.88,
+    "duration": 8
+  },
+  "coaster": {
+    "start": 10.36,
+    "duration": 90.12
+  },
+  "pendulum": {
+    "start": 100.96,
+    "duration": 98.88
+  },
+  "wheel": {
+    "start": 200.32,
+    "duration": 108.24
+  },
+  "haunted": {
+    "start": 309.04,
+    "duration": 82.24
+  },
+  "hauntedMild": {
+    "start": 391.76,
+    "duration": 82.24
+  },
+  "tower30": {
+    "start": 474.48,
+    "duration": 35.68,
+    "phases": {
+      "lock": 0,
+      "lift": 2.25,
+      "tilt": 14.85,
+      "hold": 17.65,
+      "drop": 24.65,
+      "brake": 26.65509,
+      "bounce": 27.598662,
+      "dock": 30.817837,
+      "finish": 33.417837
+    }
+  },
+  "tower60": {
+    "start": 510.64,
+    "duration": 42.48,
+    "phases": {
+      "lock": 0,
+      "lift": 2.25,
+      "tilt": 19.05,
+      "hold": 21.85,
+      "drop": 28.85,
+      "brake": 31.709967,
+      "bounce": 33.055833,
+      "dock": 37.608433,
+      "finish": 40.208433
+    }
+  },
+  "tower100": {
+    "start": 553.6,
+    "duration": 50.12,
+    "phases": {
+      "lock": 0,
+      "lift": 2.25,
+      "tilt": 24.65,
+      "hold": 27.45,
+      "drop": 34.45,
+      "brake": 38.154696,
+      "bounce": 39.898082,
+      "dock": 45.263373,
+      "finish": 47.863373
+    }
+  },
+  "tower300": {
+    "start": 604.2,
+    "duration": 63.52,
+    "phases": {
+      "lock": 0,
+      "lift": 2.25,
+      "tilt": 23.25,
+      "hold": 26.05,
+      "slip": 33.05,
+      "hang": 34.01,
+      "drop": 36.01,
+      "brake": 42.606195,
+      "rebound": 45.045883,
+      "drop2": 49.091967,
+      "brake2": 52.098247,
+      "bounce": 53.296554,
+      "dock": 58.661845,
+      "finish": 61.261845
+    }
+  },
+  "tower600": {
+    "start": 668.2,
+    "duration": 78.04,
+    "phases": {
+      "lock": 0,
+      "lift": 2.25,
+      "tilt": 31.25,
+      "hold": 34.05,
+      "slip": 41.05,
+      "hang": 42.01,
+      "drop": 44.01,
+      "brake": 53.399255,
+      "rebound": 56.871993,
+      "drop2": 62.284488,
+      "brake2": 66.233836,
+      "bounce": 67.808052,
+      "dock": 73.173343,
+      "finish": 75.773343
+    }
+  },
+  "tower1000": {
+    "start": 746.72,
+    "duration": 90.28,
+    "phases": {
+      "lock": 0,
+      "lift": 2.25,
+      "tilt": 36.25,
+      "hold": 39.05,
+      "slip": 46.05,
+      "hang": 47.01,
+      "drop": 49.01,
+      "brake": 61.162744,
+      "rebound": 65.657595,
+      "drop2": 72.827675,
+      "brake2": 78.006633,
+      "bounce": 80.070973,
+      "dock": 85.436264,
+      "finish": 88.036264
+    }
+  }
+}

@@ -197,7 +197,7 @@ export function bay(scene){
     }
     a.position.set(18-32*Math.cos(.047*t+1),-2.56,-177+16*Math.sin(.047*t+1));
     a.rotation.y=Math.atan2(-16*Math.cos(.047*t+1),32*Math.sin(.047*t+1));
-    b.position.set(-166+94*Math.cos(.023*t+.7),-2.57,-256+23*Math.sin(.023*t+.7));
-    b.rotation.y=Math.atan2(-23*Math.cos(.023*t+.7),-94*Math.sin(.023*t+.7));
+    b.position.set(-165+64*Math.cos(.023*t+.7),-2.57,-292+5*Math.sin(.023*t+.7));
+    b.rotation.y=Math.atan2(-5*Math.cos(.023*t+.7),-64*Math.sin(.023*t+.7));
   };
 }

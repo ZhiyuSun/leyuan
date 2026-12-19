@@ -1,0 +1,135 @@
+/* The SDK reports the whole viewport and four insets in CSS pixels. Keep
+   the camera full bleed. Only the interface is inside the safe rectangle. */
+:root[data-toy-container=true]{
+  --safe-w:calc(var(--toy-width) - var(--toy-left) - var(--toy-right));
+  --safe-h:calc(var(--toy-height) - var(--toy-top) - var(--toy-bottom));
+  --edge:clamp(10px,min(var(--safe-w),var(--safe-h)) * .035,32px);
+  --header:var(--edge);
+  --bottom:var(--edge);
+  --button:clamp(34px,min(var(--safe-w),var(--safe-h)) * .098,46px);
+}
+[data-toy-container=true] :is(#world,#vignette,#loading){
+  inset:0 auto auto 0;width:var(--toy-width);height:var(--toy-height)
+}
+[data-toy-container=true] #loading{
+  padding:var(--toy-top) var(--toy-right) var(--toy-bottom) var(--toy-left)
+}
+[data-toy-container=true] #app{
+  inset:var(--toy-top) auto auto var(--toy-left);
+  width:var(--safe-w);height:var(--safe-h);container:park / size
+}
+/* A modal dialog is in the browser's top layer, outside the inset #app. */
+[data-toy-container=true] :is(#panel,#audioPanel){
+  position:fixed;margin:0;inset:auto;
+  top:calc(var(--toy-top) + var(--safe-h) * .5);
+  left:calc(var(--toy-left) + var(--safe-w) * .5);
+  transform:translate(-50%,-50%);
+  max-width:calc(var(--safe-w) - 16px);max-height:calc(var(--safe-h) - 16px);
+  overflow:auto;touch-action:pan-y
+}
+
+/* Respond to usable space, including changes to the native navigation bars
+   that don't resize the web view. */
+@container park (width > 0px){
+  .rides{top:auto;left:50%}
+  h1{top:max(12%,calc(var(--header) + var(--button) + 15px));max-width:96cqw;font-size:min(8.5cqh,11.8cqw,115px)}
+  .launcher{bottom:max(9%,calc(var(--bottom) + 32px))}
+  .corner{bottom:var(--bottom)}
+  #rideStats div{min-width:min(28.4cqw,9.45em)}
+  .selector button{min-width:0;width:min(14.5cqw,100px)}
+  .map-hint{bottom:var(--bottom)}
+}
+@container park (width < 1130px) and (height >= 515px){
+  .rides{top:calc(var(--button) + 11px)}
+  h1{top:max(19%,calc(var(--header) + var(--button) + 64px))}
+}
+@container park (width < 710px){
+  .brand{font-size:clamp(15px,4.6cqw,18px)}
+  .tools{gap:7px}
+  .rides{padding:3px;gap:0}
+  .rides svg{display:none}
+  .rides button{font-size:clamp(11px,3.35cqw,13px);padding:0 clamp(4px,4cqw - 7px,14px);letter-spacing:0}
+  .selector button{font-size:clamp(10px,2.86cqw,14px)}
+  .ride-summary{font-size:min(4cqw,13px)}
+  .corner{font-size:clamp(10px,3.15cqw,12px)}
+  #meter{min-width:7.7em;font-size:12px;padding:.7em}
+  #phase{top:calc(var(--header) + var(--button) + 13px);left:auto;right:var(--edge);transform:none;font-size:13px}
+}
+@container park (width < 340px){
+  .modes button{font-size:12px;padding:0 .66em}
+  .duo{gap:8px}
+  .duo button{font-size:15px;padding:0 .65em}
+  #looktip{font-size:12px;padding-inline:.8em}
+  #phase{padding-inline:.74em;font-size:12px}
+  #start{width:min(88cqw,238px);font-size:19px}
+}
+@container park (width <= 700px) or (height <= 460px){
+  [data-pin]{font-size:12px;padding:.55em .72em;gap:.42em}
+  [data-pin]:before{border-radius:10px}
+}
+@container park (height < 515px){
+  .brand{font-size:0}
+  .brand svg{width:30px;height:30px}
+  .rides{padding:3px;gap:0}
+  .rides button{height:29px;font-size:12px;padding:0 .65em}
+  h1{top:calc(var(--header) + var(--button) + 9px);font-size:9.2cqh}
+  h1 small{font-size:9px;margin-top:.6em}
+  .launcher{gap:6px;bottom:calc(var(--bottom) + 20px)}
+  .selector{padding:3px}
+  .selector button{width:min(13cqw,80px);height:32px;font-size:12px}
+  .modes button{font-size:12px}
+  .corner{font-size:11px}
+  #start{height:42px;font-size:18px;width:218px}
+  .ride-summary{font-size:12px;padding:.6em;margin-bottom:0}
+  .route-note{margin-top:.42em;font-size:.92em}
+  #rideStats b{font-size:1.6em}
+  .map-hint{font-size:12px;padding:.55em 1.15em}
+  #phase{left:50%;top:var(--header);right:auto;transform:translateX(-50%);font-size:13px}
+  #looktip{bottom:var(--bottom)}
+}
+@container park (height < 515px) and (width < 772px){
+  .tools{gap:6px}
+  .rides{left:43%}
+  .rides svg{display:none}
+  .rides button{padding-inline:clamp(4px,3.7cqw - 15px,9px)}
+}
+@container park (height < 515px) and (440px <= width < 540px){
+  .rides{position:static;transform:none}
+}
+@container park (height < 515px) and (width < 440px){
+  .rides{top:calc(var(--button) + 5px);left:50%}
+  h1{top:calc(var(--header) + var(--button) + 48px)}
+  #app[data-ride] #looktip{bottom:calc(var(--bottom) + 52px)}
+  #phase{top:calc(var(--header) + var(--button) + 13px);left:auto;right:var(--edge);transform:none}
+}
+@container park (height < 280px) or ((height < 330px) and (width < 540px)){
+  h1 small{display:none}
+  .corner{font-size:10px}
+  .launcher{bottom:calc(var(--bottom) + 16px);gap:4px}
+  .ride-summary{padding:.38em}
+  .map-hint{font-size:11px;padding:.35em 1em}
+}
+
+
+/* Keep the audition action in the menu's existing headphone slot. */
+#soundCheck{min-height:32px;padding:0 .85em;border-radius:24px;background:var(--glass);border:var(--edge-line);font-weight:650}
+#soundCheck svg,#sound[data-audio=retry] svg,#sound[data-audio=idle] svg{color:var(--amber)}
+#sound[data-audio=retry]{border-color:var(--amber)}
+#audioPanel{padding:26px 20px 12px}
+#audioPanel h2{font-size:24px;margin:0 0 8px}
+#audioPanel p{color:#e0e9f0;line-height:1.55;font-size:14px;margin:10px 0}
+#audioPanel .soundHelp{margin-inline:auto;max-width:21em;text-align:left}
+#audioPanel .audioModes{display:flex;gap:4px;border-radius:12px;background:#08131d;padding:4px}
+.audioModes button{width:50%;height:42px;font-size:16px;font-weight:650;border-radius:9px}
+.audioModes [aria-pressed=true]{color:#151d27;background:var(--amber)}
+#audioPanel .gold{margin:6px auto}
+#audioPanel .link{font-size:15px}
+@media(max-height:540px){
+  #soundCheck{font-size:11px;padding:0 .6em;min-height:26px;bottom:max(5px,env(safe-area-inset-bottom))}
+  #audioPanel{padding:14px 18px 6px;width:min(93vw,510px)}
+  #audioPanel .gold{height:40px;min-width:45%;margin-inline:10px}
+  #audioPanel .link{display:inline-flex}
+  #audioPanel p{margin:5px 0}
+  #audioPanel .soundHelp{max-width:none;font-size:13px;text-align:center}
+  #audioPanel h2{font-size:20px;margin:0}
+}

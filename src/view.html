@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#16202c">
-<title>胆小鬼乐园 · 海啸过山车与高空跳楼机</title>
+<title>胆小鬼乐园 · 海滨主题公园</title>
 <style>/*STYLE*/</style>
 </head>
 <body>
@@ -16,6 +16,10 @@
     <path d="M17 22l3 4 3-4m-3-6v9" stroke="#ffb852"/>
    </g>
   </symbol>
+  <symbol id="orbit-icon" viewBox="0 0 32 26"><path d="M5 23 15 3l10 20M2 23h7m12 0h7M15 3l7 10M18 16l9-6M8 15a13 13 0 0 0 10 3"/><circle cx="15" cy="3.5" r="2"/></symbol>
+  <symbol id="map-icon" viewBox="0 0 28 26"><path d="m2 6 8-3 8 3 8-3v17l-8 3-8-3-8 3zM10 3v17M18 6v17"/></symbol>
+  <symbol id="wheel-icon" viewBox="0 0 28 28"><circle cx="14" cy="12" r="10"/><circle cx="14" cy="12" r="2"/><path d="m7 26 7-14 7 14M4 26h20M14 2v8m-8 8 6-5m4 0 6 5M6 6l6 5m4 0 6-5"/></symbol>
+  <symbol id="haunted-icon" viewBox="0 0 28 28"><path d="M4 25V12a10 10 0 0 1 20 0v13l-5-4-5 4-5-4zM10 11v3m8-3v3"/></symbol>
   <symbol id="rail-icon" viewBox="0 0 32 26"><path d="M1 20c6 0 11-1 16-5 9-8 1-16-5-10-5 5 1 15 12 10l7-4M6 20v4m19-9v9M12 10h8"/></symbol>
   <symbol id="tower-icon" viewBox="0 0 32 26"><path d="M11 24l2-21h6l2 21M7 24h18M8 9h16v4H8zM4 5v12l-2-3m26-9v12l2-3"/></symbol>
   <symbol id="sound-on" viewBox="0 0 24 24"><path d="M11 4 5.5 9H2.8v6h2.7l5.5 5z" fill="currentColor"/><path d="M15.5 8a5.6 5.6 0 0 1 0 8M18.8 4.6a10 10 0 0 1 0 14.8"/></symbol>
@@ -40,8 +44,12 @@
   <header>
     <div class="brand"><svg><use href="#emblem"/></svg>胆小鬼乐园</div>
     <nav class="rides" aria-label="选择游乐项目">
-      <button data-select="coaster" aria-pressed="true"><svg><use href="#rail-icon"/></svg>过山车</button>
+      <button id="mapToggle" aria-pressed="false"><svg><use href="#map-icon"/></svg>全园</button>
+      <button data-select="pendulum" aria-pressed="true"><svg><use href="#orbit-icon"/></svg>大摆锤</button>
+      <button data-select="coaster" aria-pressed="false"><svg><use href="#rail-icon"/></svg>过山车</button>
       <button data-select="tower" aria-pressed="false"><svg><use href="#tower-icon"/></svg>跳楼机</button>
+      <button data-select="haunted" aria-pressed="false"><svg><use href="#haunted-icon"/></svg>鬼屋</button>
+      <button data-select="wheel" aria-pressed="false"><svg><use href="#wheel-icon"/></svg>摩天轮</button>
     </nav>
     <div class="tools">
       <button class="circle" id="sound" aria-label="关闭声音" title="关闭声音"><svg><use href="#sound-on"/></svg></button>
@@ -51,22 +59,37 @@
     </div>
   </header>
   <section id="menu">
-    <h1><span class="ride-title">海啸过山车</span><small lang="en">TIDAL COASTER</small></h1>
+    <div id="parkMap" hidden>
+      <button data-pin="pendulum"><svg><use href="#orbit-icon"/></svg><span>深空大摆锤<small>170° 近倒挂</small></span><i></i></button>
+      <button data-pin="coaster"><svg><use href="#rail-icon"/></svg><span>海啸过山车<small>104° 反扣</small></span><i></i></button>
+      <button data-pin="tower"><svg><use href="#tower-icon"/></svg><span>高空跳楼机<small>最高 1 km</small></span><i></i></button>
+      <button data-pin="haunted"><svg><use href="#haunted-icon"/></svg><span>雾港鬼屋<small>惊吓机关</small></span><i></i></button>
+      <button data-pin="wheel"><svg><use href="#wheel-icon"/></svg><span>星愿摩天轮<small>天灯与落日</small></span><i></i></button>
+      <div class="map-hint">拖动环顾全园　·　点选游乐设施</div>
+    </div>
+    <h1><span class="ride-title">深空大摆锤</span><small lang="en">ORBIT</small></h1>
     <div class="launcher">
-      <div class="coaster-summary">
-        <div id="coasterInfo">
-          <div><b id="rideLength"></b> m<span>轨道全长</span></div>
+      <div class="ride-summary">
+        <div id="rideStats">
+          <div><b id="rideLength"></b><em id="unit"></em><span id="measure"></span></div>
           <div><b id="rideHeight"></b> m<span>最高点</span></div>
-          <div><b id="rideSpeed"></b> km/h<span>最高时速</span></div>
+          <div><b id="rideSpeed"></b><em id="speedUnit"> km/h</em><span id="speedTitle">最高时速</span></div>
         </div>
-        <div class="route-note">约 <span id="rideTime"></span> 秒　·　76° 俯冲　·　一次倒转</div>
+        <div id="hotelNote" hidden>
+          <div>机关惊魂　·　自动步行　·　80 秒</div>
+          <div class="hotel-options"><span id="hotelHint"></span>
+            <label><input id="mild" type="checkbox">减轻惊吓</label>
+          </div>
+        </div>
+        <div class="route-note">约 <span id="rideTime"></span> 秒　·　<span id="features"></span></div>
       </div>
       <div class="selector" role="group" aria-label="选择挑战高度">
         <button data-height="30" aria-pressed="false"><span>30<small> m</small></span></button>
         <button data-height="60" aria-pressed="false"><span>60<small> m</small></span></button>
         <button data-height="100" aria-pressed="false"><span>100<small> m</small></span></button>
         <button data-height="300" aria-pressed="false"><span>300<small> m</small></span></button>
-        <button data-height="600" aria-pressed="true"><span>600<small> m</small></span></button>
+        <button data-height="600" aria-pressed="false"><span>600<small> m</small></span></button>
+        <button data-height="1000" aria-pressed="true"><span>1<small> km</small></span></button>
       </div>
       <div class="modes">
         <button id="storm" type="button" role="switch" aria-checked="true"><i></i>高空风暴</button>
@@ -82,6 +105,7 @@
       <div class="altitude"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 13 8-8 8 8M4 20l8-8 8 8"/></svg><b id="alt">0</b> m</div>
       <div class="track"><i></i></div>
       <span><strong id="kph">0</strong> km/h</span>
+      <div id="angle" hidden></div>
     </div>
     <div id="phase" role="status"></div>
     <div id="actions" hidden>
@@ -91,21 +115,35 @@
       </div>
       <button class="link" id="return">平稳返回地面</button>
     </div>
+    <button id="stay" class="link" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21 3.74 12.6C-2.3 6.15 6.63-1.1 12 5.56 17.37-1.1 26.3 6.15 20.26 12.6Z"/></svg><span>多看一会儿</span></button>
     <button class="link" id="cancelAuto" hidden>改为手动释放</button>
-    <div id="looktip"><svg><use href="#mouse"/></svg>拖动环顾四周，向上滑动看脚下</div>
+    <div id="looktip"><svg><use href="#mouse"/></svg><span></span></div>
     <button class="circle" id="center" title="视角回正 (R)" aria-label="视角回正"><svg><use href="#target"/></svg></button>
   </section>
   <dialog id="panel">
     <button class="circle" id="closePanel" aria-label="关闭"><svg><use href="#close"/></svg></button>
     <div id="guide" hidden>
       <h2>怎么玩</h2>
+      <p id="mapGuide" hidden>选择园内设施的标记，进入该项目的预览。也可以用顶部按钮切换项目。</p>
       <p>拖动画面或按方向键转头，按 <b>R</b> 回到默认视角。</p>
+      <div id="hauntedGuide" hidden>
+        <p>夜里有人按响了前台的铃。沿着脚步声走进雾港旅馆，经过唱片室，搭上走廊尽头的升降梯。</p>
+        <p>全程自动前进。留意墙里的齿轮、头顶的链条和突然停下的唱针。拖动可以转头，松手片刻后视线会转回前方。</p>
+        <p>有暗场、突然弹出的机关与近身人影。勾选下方选项可提亮暗部、减轻惊吓。</p>
+      </div>
+      <div id="wheelGuide" hidden>
+        <p>舱门关闭后，摩天轮缓缓旋转一圈。转头看身后的乐园，或按 <b>R</b> 回到海湾方向。最高处默认停留 8 秒。点「多看一会儿」可以留在这里看天灯，想下去时点「继续转动」。也可以按空格键切换。</p>
+      </div>
+      <div id="swingGuide">
+        <p>安全压杆锁紧后，脚下的地板会降下。座舱自转三圈，摆幅逐轮增大，最大摆角 170°，接近完全倒挂。摆臂在回落时加速，最后减速回站。</p>
+        <p>向下看可以看到悬空的脚。减晃模式会减轻画面倾斜和震动，仍保留高处回摆和座舱自转。</p>
+      </div>
       <div id="railGuide">
-        <p>坐在第一排，等压杆锁定，列车会自动出发。全程约 75 秒，包含陡坡俯冲、一次完整倒转和高速侧倾弯。</p>
+        <p>坐在第一排，等压杆锁定，列车会自动出发。越过高空坡顶后，列车沿 104° 反扣坡俯冲，贴海穿桥，绕过垂直回环，再在桥上方翻滚一整圈。</p>
         <p>爬坡时可以转头看海面。过顶前按 <b>R</b> 看向前方。减少晃动后，视角仍会随列车倒转。</p>
       </div>
       <div id="towerGuide">
-      <p>300 和 600 米会穿越云层，座椅前倾后经历两次急坠。高空风暴带有降雨和短暂闪电，可在首页关闭。默认到顶自动释放，出发前可以关掉这个开关。</p>
+      <p>300 米及以上会穿越云层，座椅前倾后经历两次急坠。高空风暴带有降雨和短暂闪电，可在首页关闭。默认到顶自动释放，出发前可以关掉这个开关。</p>
       <p>关闭自动释放后，可以在塔顶等一会儿。按空格立即坠落，或让机器在 3～8 秒内随机释放。还可以平稳返回。</p>
       </div>
       <p>按 <b>P</b> 暂停，随时可以退出。感到不适时请先休息。</p>
@@ -116,9 +154,9 @@
       <h2>挑战成功！</h2>
       <div id="feat" hidden>双重坠落</div>
       <div class="stats"><div><span id="altLabel">挑战高度</span><b id="finalAlt"></b> m</div><div><span>最快速度</span><b id="finalSpeed"></b> km/h</div></div>
-      <button class="gold" id="again"><svg><use href="#replay"/></svg>再坐一次</button>
+      <button class="gold" id="again"><svg><use href="#replay"/></svg><span>再坐一次</span></button>
     </div>
-    <label class="setting"><input id="comfort" type="checkbox">减少镜头晃动和视角变化</label>
+    <label class="setting"><input id="comfort" type="checkbox"><span>减少镜头晃动和视角变化</span></label>
     <button class="gold" id="continue">继续挑战</button>
     <button class="link" id="home">返回乐园</button>
   </dialog>

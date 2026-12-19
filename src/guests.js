@@ -44,17 +44,19 @@ function stroll(t, [near, far, seconds, offset], scale, base, body) {
   return { phase: distance / (.72 * scale), stride: vel };
 }
 
-export function makeGuests(scene, station) {
+export function makeGuests(scene, station, orbit) {
   const ground=makeCrowd(scene);
-  const passengers=makeCrowd(station);
+  const passengers=makeCrowd(station,'station');
+  const spectators=makeCrowd(orbit,'orbit');
   return (t,camera)=>{
     ground(t);
+    if(camera.position.distanceTo(orbit.position)<80)spectators(t);
     if(camera.position.distanceTo(station.position)<65)passengers(t);
   };
 }
 
-function makeCrowd(scene) {
-  const boarding=scene.isGroup;
+function makeCrowd(scene,location) {
+  const boarding=location==='station',plaza=location==='orbit';
   const root = new T.Group();
   const batches = new Map();
   const round = new T.SphereGeometry(1, 12, 8);
@@ -77,7 +79,7 @@ function makeCrowd(scene) {
   function person(x, z, yaw, scale, skin, hair, shirt, pants, options = {}) {
     const { hat, buns, skirt, bag, balloon, wave, walk } = options;
     const seed = actors.length * 2.41;
-    const base = joint(root, x, boarding?.285:0, z);
+    const base = joint(root, x, options.floor??(boarding?.285:0), z);
     base.scale.setScalar(scale);
     const body = joint(base);
     body.rotation.y = yaw;
@@ -88,7 +90,7 @@ function makeCrowd(scene) {
     head.scale.set(.347,.464,.449).multiplyScalar(scale<.9?1.18:1);
     const legLength=.412, longPants=!skirt&&pants!==violet;
     piece(base, shade, 0x262222, 0, .012, 0, .94, 1, .61);
-    if(!boarding)piece(base, shade, 0x554336, -.26, .009, 1.26, 3.6, 1, .57, 0, 1.36);
+    if(!boarding&&!options.floor)piece(base, shade, 0x554336, -.26, .009, 1.26, 3.6, 1, .57, 0, 1.36);
     piece(chest, round, shirt, 0, .329, 0, .204, .199, .123);
     piece(chest, tube, shirt, 0, .196, 0, .176, .379, .12);
     piece(chest, tube, shirt, 0, .039, 0, .181, .08, .126);
@@ -200,7 +202,19 @@ function makeCrowd(scene) {
     });
   }
 
-  if(boarding){
+  if(plaza){
+    // Spectators behind the perimeter fence and the two platform attendants.
+    person(11.99,1.4,-1.61,1.04,bronze,ink,aqua,denim,{floor:2.28,hat:lemon});
+    person(-11.4,-1.81,1.42,1.02,peach,umber,aqua,denim,{floor:2.28,hat:lemon});
+    person(-7.45,-23.4,.43,.98,bronze,ink,coral,ink,{wave:true});
+    person(-8.36,-23.8,.26,1.03,peach,umber,cream,denim,{hat:aqua});
+    person(8.54,-24,-.72,.96,peach,ink,lemon,denim,{buns:true});
+    person(9.3,-23.35,-.41,1.03,bronze,umber,cream,ink,{bag:violet});
+    person(20.4,10.7,-1.83,1.01,bronze,ink,lemon,ink,{hat:denim});
+    person(20.3,11.8,-2,.97,peach,umber,pink,violet,{bag:coral});
+    person(8.82,23.67,-2.88,1.04,peach,ink,coral,denim,{hat:cream});
+    person(7.91,23.44,-2.72,.95,bronze,ink,cream,denim,{wave:true});
+  }else if(boarding){
     // A dispatcher behind the glass and passengers waiting behind the gates.
     person(4.13,3.02,-2.27,1.05,peach,ink,denim,ink,{hat:coral});
     person(-.28,2.17,-2.84,1.01,bronze,ink,aqua,denim);
@@ -227,7 +241,8 @@ function makeCrowd(scene) {
     const inst = new T.InstancedMesh(geo, geo === shade ? shadows() : lit, items.length);
     inst.instanceMatrix.setUsage(T.DynamicDrawUsage);
     inst.receiveShadow = geo !== shade;
-    inst.boundingSphere = boarding ? new T.Sphere(new T.Vector3(-4,1,2),10)
+    inst.boundingSphere = plaza ? new T.Sphere(new T.Vector3(0,1,0),29)
+      : boarding ? new T.Sphere(new T.Vector3(-4,1,2),10)
       : new T.Sphere(new T.Vector3(0, 1, -11), 8);
     items.forEach(({color}, i) => inst.setColorAt(i, new T.Color(color)));
     scene.add(inst);

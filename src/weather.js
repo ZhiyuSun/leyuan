@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {ease} from './motion.js';
+import {ease,TOWER_TOP} from './motion.js';
 
 // The weather changes with altitude. The same patch of rain is crossed in
 // opposite directions, so its apparent direction follows carriage velocity.
@@ -61,11 +61,14 @@ export function makeWeather(scene){
   // The flash is confined to the sky and lighting, never a white overlay.
   return function weather(m,enabled,reduced,audio){
     const h=m.height;
-    const level=enabled?ease((h/m.top-.11)/.56):0;
-    const strikes=enabled?[m.liftTime*.74+2.25,2.25+m.liftTime+1.33]:[Infinity,Infinity];
+    const above=m.top===TOWER_TOP;
+    const level=enabled?ease((h/Math.min(600,m.top)-.11)/.56)*(above?1-ease((h-720)/145):1):0;
+    const strikes=enabled?[m.liftTime*(above?.54:.74)+2.25,2.25+m.liftTime+1.33]:[Infinity,Infinity];
     let glint=0;
     clouds.forEach(({group,material},i)=>{
-      const dt=m.elapsed-strikes[i];
+      // Tie the second strike to the fall so a manual hold can last indefinitely.
+      const dt=above&&i===1?(m.phase==='drop'&&!m.lap?m.t-7.1:-1):m.elapsed-strikes[i];
+      group.position.y=above?155:0;
       const bright=!reduced&&dt>0&&dt<.9?Math.exp(-dt*3.85):0;
       glint=Math.max(glint,bright);
       material.opacity=bright*.97;

@@ -259,7 +259,8 @@ function piers(route,p){
   // middle of the loop open when seen from the bay or the front row.
   for(let s=10,spacing;s<route.length-17;s+=spacing){
     const f=route.at(s),top=f.offset(-1.53,0),q=pose(f);
-    spacing=Math.abs(s-route.marks.loopTop)<49||(f.tangent.y<-.92&&s<route.marks.valley)?23:11.5;
+    spacing=top.y>65||(f.tangent.y<-.92&&s<route.marks.valley)?23:11.5;
+    if(Math.abs(s-route.marks.loopTop)<27)continue;
     const r=Math.min(.45,.235+.0035*top.y);
     const lateral=f.side.clone().setY(0).normalize();
     const wide=Math.min(11,1.8+top.y*.134);
@@ -273,6 +274,9 @@ function piers(route,p){
         if(span&&!free(top,anchor,r))continue;
         const base=anchor.clone().addScaledVector(lateral,top.y<9&&!span?0:d*wide);
         base.y=(Math.abs(base.x)>106||base.z<-74||base.z>138)?-1.24:.44;
+        // Span the roadway and cables on the roll. On the outbound
+        // crossing short piers can still stand beneath the bridge.
+        if(top.y>12&&Math.min(base.z,anchor.z,top.z)<-312&&Math.max(base.z,anchor.z,top.z)>-338)continue;
         if(base.y>=anchor.y||!free(anchor,base,r*1.18))continue;
         legs.push({anchor,base});
         if(span)p.rod(navy,top,anchor,r,enamel,cap);
@@ -513,9 +517,87 @@ function station(group,route){
   };
 }
 
+// Paired nozzle banks sweep outwards just ahead of the front row. Each
+// droplet keeps its launch velocity under gravity. Derive its age from
+// train time so the fountains stop in place when a ride is paused.
+function splashdown(group,route,p){
+  const origins=[],velocities=[];
+  let state=219;
+  const random=()=>((state=Math.imul(state,1664525)+1013904223>>>0)/4294967296);
+  const {splash}=route.marks;
+  for(let i=-10;i<=13;i++){
+    const s=splash+2.65*i,{point}=route.at(s);
+    for(const side of sides){
+      const base=V(point.x+5.8*side,-2.52,point.z);
+      p.rod(navy,base,base.clone().addScaledVector(up,.32),.24,enamel,cap);
+      p.rod(alloy,base.clone().addScaledVector(up,.27),base.clone().addScaledVector(up,.42),.19,steel,cap);
+      const centre=route.timeAt(s);
+      for(let k=0;k<460;k++){
+        const launch=random()*2.34;
+        const sway=-2.55+3.3*T.MathUtils.smoothstep(launch,0,1.35);
+        const velocity=12.1+2.5*random()+.55*Math.sin(base.z*.32);
+        origins.push(base.x,base.y+.42,base.z,centre-2.05+launch);
+        velocities.push(side*(sway+1.8*(random()-.5)),velocity,3.2*(random()-.5),random());
+      }
+    }
+  }
+  // Small streaks follow the jet's projected velocity. The wider,
+  // translucent billboards behind them form the fine suspended mist.
+  const g=new T.InstancedBufferGeometry();
+  g.setIndex([0,1,2,0,2,3]);
+  g.setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,1,-1,0,1,1,0,-1,1,0],3));
+  g.setAttribute('origin',new T.InstancedBufferAttribute(new Float32Array(origins),4));
+  g.setAttribute('jet',new T.InstancedBufferAttribute(new Float32Array(velocities),4));
+  const clock={value:0},center=route.timeAt(splash);
+  const drops=new T.Mesh(g,new T.ShaderMaterial({
+    transparent:true,depthWrite:false,uniforms:{clock},
+    vertexShader:`
+      uniform float clock;
+      attribute vec4 jet,origin;
+      varying vec4 foam;
+      varying vec2 uvDrop;
+      void main(){
+        float t=clock-origin.w;
+        if(t<0. || t>2.4){
+          gl_Position=vec4(0.,0.,2.,1.);
+          return;
+        }
+        vec3 p=origin.xyz+jet.xyz*t-vec3(0.,4.905*t*t,0.);
+        vec4 view=modelViewMatrix*vec4(p,1.);
+        vec3 vel=mat3(modelViewMatrix)*(jet.xyz-vec3(0.,9.81*t,0.));
+        vec2 drift=vel.xy+view.xy*vel.z/max(.1,-view.z);
+        vec2 axis=drift/max(.001,length(drift));
+        float mist=step(.75,jet.w);
+        float width=mix(.022+.055*(1.-smoothstep(.2,1.5,t)),.35+.14*t,mist);
+        float stretch=width+length(drift)*.023;
+        view.xy+=axis*position.y*stretch+vec2(axis.y,-axis.x)*position.x*width;
+        gl_Position=projectionMatrix*view;
+        float a=smoothstep(0.,.06,t)*(1.-smoothstep(1.72,2.4,t))*smoothstep(.35,2.,-view.z);
+        vec3 tint=mix(vec3(.32,.58,.72),vec3(1.,.975,.87),jet.w*.52+.48*smoothstep(.1,1.,t));
+        foam=vec4(tint,a*mix(.74,.065,mist));
+        uvDrop=position.xy;
+      }`,
+    fragmentShader:`
+      varying vec4 foam;
+      varying vec2 uvDrop;
+      void main(){
+        gl_FragColor=vec4(foam.rgb,foam.a*(1.-smoothstep(.0,1.,dot(uvDrop,uvDrop))));
+      }`
+  }));
+  drops.name='Tidal spray';
+  drops.frustumCulled=false;
+  drops.visible=false;
+  group.add(drops);
+  return distance=>{
+    clock.value=route.timeAt(distance);
+    drops.visible=Math.abs(clock.value-center)<3.85;
+  };
+}
+
 export function buildTrack(group,route){
   const p=parts(group);
   rails(group,route,p);
+  const spray=splashdown(group,route,p);
   p.flush();
   const supports=new T.Group();
   supports.name='Tidal piers';
@@ -526,6 +608,7 @@ export function buildTrack(group,route){
   const moveChain=drive(group,route);
   const lights=station(group,route);
   return (distance,phase,t)=>{
+    spray(distance);
     lights(phase==='lock'?(t<1.18?2:t<1.92?1:0):phase==='dock'||phase==='finish'?2:0);
     if(distance>route.marks.lift-33&&distance<route.marks.crest+10)moveChain(distance);
   };

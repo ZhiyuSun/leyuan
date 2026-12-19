@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import {Motion,HEIGHTS} from './src/motion.js';
 import {readFile} from 'node:fs/promises';
+import * as T from 'three';
+import {flight} from './src/flight.js';
+import {makeWeather} from './src/weather.js';
 
 let n=0;
 for(const top of HEIGHTS){
@@ -55,6 +58,40 @@ for(const top of HEIGHTS){
   }
 }
 console.log(n+' trajectories passed');
+
+// At the highest setting the rider breaks through the storm on the way
+// up and drops back into it. Holding at the summit must not fire thunder.
+const scene=new T.Scene(),city=new T.Group(),sun=new T.DirectionalLight();
+city.name='Bay districts';sun.castShadow=true;
+scene.fog=new T.Fog(0xaaaaaa,105,1330);
+scene.add(city,sun,new T.HemisphereLight(),new T.DirectionalLight());
+const weather=makeWeather(scene),fly=flight(scene);
+for(const reduced of [false,true]){
+  const m=new Motion(1000,false),cues=[],flashes=new Set();
+  const audio={cue:name=>cues.push([m.phase,name])};
+  m.start();
+  let flew=false;
+  while(m.phase!=='finish'){
+    const {level,flash}=weather(m,true,reduced,audio);
+    fly(m);
+    if(flash)flashes.add(m.phase);
+    if(m.height>880)assert.equal(level,0);
+    if(m.height>430&&m.height<700)assert.equal(level,1);
+    if(m.phase==='hold'){
+      const plane=scene.children.find(o=>o.isMesh);
+      if(Math.abs(m.elapsed-m.flyAt)<.06){
+        assert(plane.visible&&Math.abs(plane.position.x)<6&&plane.position.y<m.height);
+        flew=true;
+      }
+      if(m.t>12){assert(!plane.visible);m.release()}
+    }
+    m.step(.06);
+  }
+  assert(flew);
+  assert.deepEqual(cues,[['lift','thunder'],['drop','thunder']]);
+  assert.deepEqual([...flashes],reduced?[]:['lift','drop']);
+}
+console.log('Cloud break, aircraft flyby and return through the storm passed');
 
 const html=await readFile(new URL('src/view.html',import.meta.url),'utf8');
 const ids=Array.from(html.matchAll(/\bid="([^"]+)"/g),m=>m[1]);

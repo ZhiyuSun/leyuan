@@ -10,7 +10,7 @@ const radians=Math.PI/180;
 export class CoasterMotion {
   constructor(route){
     this.route=route;
-    this.top=route.top;
+    this.top=route.top;this.maxV=route.maxV;
     this.duration=lockTime+route.duration+unloadTime;
     this.phase='menu';
     this.elapsed=this.t=this.peak=this.speed=this.distance=0;
@@ -54,7 +54,7 @@ export function makeCoaster(scene,route){
   function update(time,sim,camera,comfort,look,menuTime){
     const aboard=sim instanceof CoasterMotion && sim.phase!=='menu';
     car.group.visible=aboard;
-    const s=aboard?sim.distance:route.travel((time+35)%(route.duration+5)).distance;
+    const s=aboard?sim.distance:route.travel((time+43)%(route.duration+5)).distance;
     train.update(s,aboard);
     updateTrack(s,aboard?sim.phase:'menu',sim.t);
     if(!(sim instanceof CoasterMotion))return;
@@ -62,8 +62,8 @@ export function makeCoaster(scene,route){
     if(!aboard){
       // Frame the loop against the open water. The menu is a live view.
       const pan=comfort?0:Math.sin(menuTime*.095)*3;
-      camera.position.set(-9+pan,25+(comfort?0:Math.cos(menuTime*.16)*.55),-251);
-      camera.lookAt(91,37,-201);
+      camera.position.set(-39+pan,52+(comfort?0:Math.cos(menuTime*.16)*.55),-432);
+      camera.lookAt(77,55,-383-narrow*14);
       const {pitch,yaw}=look(0);
       camera.quaternion.multiply(localGaze.setFromEuler(euler.set(-pitch,yaw,0,'YXZ')));
       camera.fov=65+narrow*15;

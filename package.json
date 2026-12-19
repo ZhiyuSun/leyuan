@@ -2,7 +2,15 @@
   "name":"little-ghost-park",
   "private":true,
   "type":"module",
-  "scripts":{"build":"node build.mjs","test":"node test.mjs && node test-coaster.mjs","test:browser":"node test-browser.mjs","test:audio":"node test-audio.mjs && node test-coaster-audio.mjs"},
+  "scripts":{
+    "build":"node build.mjs",
+    "build:toy":"node build.mjs --toy",
+    "test:toy":"node test-toy.mjs && node test-toy-sound.mjs && node test-toy-media.mjs",
+    "test":"node test.mjs && node test-coaster.mjs && node test-pendulum.mjs && node test-haunt.mjs && node test-wheel.mjs",
+    "test:browser":"node test-browser.mjs && node test-scenic-browser.mjs",
+    "test:mobile":"node test-mobile.mjs",
+    "test:audio":"node test-audio.mjs && node test-coaster-audio.mjs && node test-pendulum-audio.mjs && node test-new-audio.mjs"
+  },
   "dependencies":{"three":"0.186.1"},
   "devDependencies":{"esbuild":"0.28.2","playwright":"1.65.1"}
 }

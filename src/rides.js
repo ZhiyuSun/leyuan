@@ -4,9 +4,11 @@ const TAU = Math.PI * 2;
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const up = V(0, 1, 0);
 
-const ivory = 0xfff4e6, red = 0xb73826, cherry = 0x7f2318, gold = 0xf59d2b;
+const ivory = 0xfff4e6, cherry = 0x7f2318;
 const beam = 0x45545e, rim = 0xffd571, bulb = 0xfff6bf, ocean = 0x166f97;
 const colors = [0xd74b32, 0xe1d5bd, 0x3a5b65, 0xd9bc81, 0xd75838];
+export const WHEEL={x:-224,z:-251,hub:124.3,radius:120,count:40,deck:-9.5};
+export const cabinOutline=[[-1.95,-1.6],[1.95,-1.6],[2.36,-.48],[2.36,1.07],[1.45,1.72],[-1.45,1.72],[-2.36,1.07],[-2.36,-.48]];
 
 // Batch static parts by lighting, baking their local transforms and paint into
 // indexed vertex buffers. Shared prototype meshes stay off the scene graph.
@@ -80,138 +82,207 @@ class Parts {
   }
 }
 
-function wheelBase(group) {
-  const steel = new Parts(), trim = new Parts();
-  steel.block(beam, 0, 0.53, 0, 19.8, 1.06, 11.6);
-  steel.block(ivory, 0, 1.08, 0, 20.2, 0.23, 12);
-  steel.block(red, 0, 0.8, 0, 20, 0.18, 11.85);
-  for (let i = 0; i < 6; i++) {
-    steel.block(0xffd4ad, 0, 1.01 - i * .18, 6.12 + i * .31, 5.6, .18, .32);
+function wheelBase(group){
+  const {hub,deck}=WHEEL;
+  const steel=new Parts(),lights=new Parts();
+  // A forked mast on the landward side leaves the two vertical paths clear.
+  // Only the axle crosses the wheel, with all cabins on the seaward face.
+  for(const s of [-1,1]){
+    const base=V(s*36,-3.5,14),top=V(0,hub,7);
+    steel.rod(beam,base,V(base.x,.6,14),7.6,22,true);
+    steel.rod(ivory,V(base.x,.6,14),V(base.x,3.5,14),7.1,22,true,.74);
+    lights.rod(rim,V(base.x,2.66,14),V(base.x,3,14),6.19,22,true);
+    steel.rod(ivory,base,top,3.64,16,false,.39);
+    lights.rod(bulb,base.clone().add(V(0,0,3.71)),top.clone().add(V(0,0,1.55)),.246);
+    const stay=V(s*49,-3.5,14);
+    steel.rod(beam,stay,V(stay.x,1.8,14),3.5,16,true);
+    steel.rod(0xb99070,stay,top,1.26,10,false,.61);
+    for(const f of [.21,.37,.53,.68,.8]){
+      steel.rod(ivory,base.clone().lerp(top,f),stay.clone().lerp(top,f+.1),.58);
+    }
   }
-  for (const s of [-1, 1]) {
-    for (const d of [-1, 1]) {
-      const p = V(7.8 * s, 1, 4.6 * d), hub = V(0, 23, 2.5 * d);
-      steel.block(cherry, p.x, 1.9, p.z, 2.2, 2.2, 2.2);
-      steel.block(gold, p.x, 2.78, p.z, 2.27, .3, 2.27);
-      steel.rod(ivory, p, hub, .81, 10, false, .60);
-      const glow = V(.22 * s, 0, d * .53);
-      trim.rod(rim, p.clone().add(glow), hub.clone().add(glow), .121);
-      for (const level of [.2, .44, .68, .85]) {
-        const q = p.clone().lerp(hub, level);
-        const h = hub.clone().sub(p).normalize().multiplyScalar(.22);
-        steel.rod(red, q.clone().sub(h), q.clone().add(h), .85 * (1 - .37 * level), 10, true);
+  steel.rod(ocean,V(0,hub,-4.2),V(0,hub,11.2),4.71,32,true);
+  // A boardwalk on piles reaches the western seafront, behind the rim.
+  steel.block(beam,0,-1.82,deck+4,23,5.78,13);
+  steel.block(ivory,0,1.08,deck+4,23.4,.23,13.4);
+  lights.block(rim,0,.83,deck-2.56,23,.12,.2);
+  const first=deck+10.61,last=48,mid=(first+last)/2,len=last-first;
+  steel.block(0x676567,0,.17,mid,8.34,1.65,len);
+  for(let i=0;i<92;i++)steel.block(i%2?0xc29d74:0xb89a79,0,1.069,first+(i+.5)*len/92,8,.176,len/92-.007);
+  for(const s of [-1,1]){
+    for(let i=0;i<=22;i++){
+      const x=s*3.93,z=first+i*len/22;
+      steel.block(beam,x,1.62,z,.101,1.34,.101);
+      if(i%4===0){
+        steel.rod(beam,V(x,-3.8,z),V(x,1,z),.41,9);
+        steel.rod(ocean,V(x,1,z),V(x,3.1,z),.124,8);
+        lights.light(bulb,V(x,3.35,z),.33);
       }
     }
-    steel.rod(ivory, V(-6.1, 6.15, s * 4.1), V(6.1, 6.15, s * 4.1), .36);
-    for (let i = 0; i < 7; i++) {
-      steel.block(beam, s * (3.1 + i), 1.81, 5.69, .09, 1.23, .09);
-    }
-    for (const y of [1.66, 2.42]) {
-      steel.block(red, 6.1 * s, y, 5.69, 6.1, .12, .13);
-    }
+    for(const y of [1.62,2.19])steel.block(beam,s*3.93,y,mid,.115,.073,len);
+    lights.block(bulb,s*3.93,2.26,mid,.125,.047,len);
   }
-  steel.rod(ocean, V(0, 23, -3.25), V(0, 23, 3.25), 1.7, 32, true);
   steel.insert(group);
-  trim.insert(group, true);
+  lights.insert(group,true);
 }
 
-function marquee(rotor) {
-  const paint = new Parts(), lights = new Parts();
-  for (const side of [-1, 1]) {
-    const axial = (z) => V(0, 0, z * side);
-    paint.rod(cherry, axial(2.9), axial(3.55), 3.22, 40, true);
-    lights.rod(rim, axial(3.55), axial(3.68), 3.08, 40, true);
-    paint.rod(red, axial(3.68), axial(3.76), 2.82, 40, true);
-    paint.rod(ocean, axial(3.76), axial(3.80), 2.32, 40, true);
-    paint.rod(beam,axial(3.8),axial(3.97),2.1,40,true);
-    paint.rod(ivory,axial(3.97),axial(4.12),1.62,40,true);
-    paint.rod(cherry,axial(4.12),axial(4.24),1.21,40,true);
-    paint.rod(beam,axial(4.24),axial(4.39),.56,24,true);
-    for(let j=0;j<16;j++){
-      const a=j*TAU/16;
-      const flange=z=>V(1.39*Math.sin(a),1.39*Math.cos(a),z*side);
-      paint.rod(beam,flange(4.12),flange(4.24),.103,6,true);
-    }
-    for (let i = 0; i < 30; i++) {
-      const a = TAU * i / 30;
-      lights.light(bulb, V(2.59 * Math.sin(a), 2.59 * Math.cos(a), side * 3.79), .137);
-    }
-  }
-  paint.insert(rotor);
-  lights.insert(rotor, true);
-}
-
-function rotatingRim(rotor, cabins) {
-  const metal = new Parts(), bulbs = new Parts();
-  const pos = (n, r, z) => V(r * Math.cos(n * TAU / cabins), r * Math.sin(n * TAU / cabins), z);
-  for (let i = 0; i < cabins; i++) {
-    metal.rod(red, pos(i, 18.7, -1.97), pos(i, 18.7, 1.97), .191, 8, true);
-    metal.rod(ivory, pos(i, 17.15, -1.61), pos(i, 17.15, 1.61), .122);
-    for (const side of [-1, 1]) {
-      const z = 1.6 * side;
-      metal.rod(ivory, pos(i, 1.25, z), pos(i, 18.68, z), .123);
-      metal.rod(0xffca95, pos(i + 4, 1.5, z), pos(i + .5, 17.1, z), .055, 4);
-      metal.rod(0xffca95, pos(i - 3, 1.5, z), pos(i + .5, 17.1, z), .055, 4);
-      metal.rod(red, pos(i, 18.68, z), pos(i + .5, 17.1, z), .119);
-      metal.rod(red, pos(i + .5, 17.1, z), pos(i + 1, 18.68, z), .119);
-      for (let j = 0; j < 4; j++) {
-        const k = i + j / 4;
-        metal.rod(ivory, pos(k, 18.68, z), pos(k + .25, 18.68, z), .235, 8);
-        metal.rod(0xfa5145, pos(k, 17.1, z), pos(k + .25, 17.1, z), .165, 6);
-        bulbs.rod(rim, pos(k, 17.1, z * 1.102), pos(k + .25, 17.1, z * 1.102), .073);
-        bulbs.light(bulb, pos(k, 18.68, z * 1.153), .205);
-        bulbs.light(0xffd873, pos(k + .125, 18.68, z * 1.153), .15);
+function rotatingRim(rotor,cabins){
+  const metal=new Parts(),lights=new Parts();
+  const pos=(n,r,z)=>V(r*Math.cos(n*TAU/cabins),r*Math.sin(n*TAU/cabins),z);
+  const outer=WHEEL.radius,inner=outer-5.21;
+  for(let i=0;i<cabins;i++){
+    // A bearing projects past the truss. All cables, including the crossing
+    // tension stays, end behind the back window of each capsule.
+    metal.rod(beam,pos(i,outer,WHEEL.deck-1),pos(i,outer,2.73),.47,10,true);
+    metal.rod(ivory,pos(i,outer-4,0),pos(i,outer,WHEEL.deck+1.25),.28);
+    metal.rod(0xe7b896,pos(i,inner,0),pos(i,outer,0),.25);
+    for(const side of [-1,1]){
+      const z=side*2.15;
+      for(const sign of [-1,1]){
+        metal.rod(ivory,pos(i,outer,z),pos(i+.5*sign,inner,0),.216);
+        metal.rod(0xffd8a8,pos(i+sign*2.5,4.6,side*3.2),pos(i+.5,inner,0),.097,4);
       }
-      bulbs.rod(i % 2 ? 0xffdb5f : bulb, pos(i, 4.1, z * 1.071), pos(i, 16.9, z * 1.071), .051);
-      bulbs.light(bulb, pos(i, 18.68, z * 1.242), .33);
+      for(let j=0;j<3;j++){
+        const k=i+j/3;
+        metal.rod(ivory,pos(k,outer,z),pos(k+1/3,outer,z),.39,8);
+        lights.rod(side===1?0xffb991:bulb,pos(k,outer,z*1.19),pos(k+1/3,outer,z*1.19),.25);
+        lights.light(j===0?0xffbcbf:bulb,pos(k,outer,z*1.33),j===0?.95:.59);
+      }
+      const axial=z=>V(0,0,z*side);
+      if(i===0){
+        metal.rod(beam,axial(3),axial(4.8),6.56,40,true);
+        lights.rod(rim,axial(4.8),axial(5.08),6.2,40,true);
+        metal.rod(ocean,axial(5.08),axial(5.2),5.76,40,true);
+        lights.rod(bulb,axial(5.2),axial(5.38),2,32,true);
+      }
+      lights.rod(bulb,pos(i,5.25,side*5.29),pos(i+1,5.25,side*5.29),.131);
     }
+    for(let j=0;j<3;j++){
+      const k=i+j/3;
+      metal.rod(0xcf956f,pos(k,inner,0),pos(k+1/3,inner,0),.46);
+      lights.rod(rim,pos(k,inner-.46,0),pos(k+1/3,inner-.46,0),.25);
+    }
+    if(i%2===0)lights.rod(0xffd8a8,pos(i+.5,6,0),pos(i+.5,inner,0),.103,5);
   }
-  metal.insert(rotor);
-  bulbs.insert(rotor, true);
+  metal.insert(rotor);lights.insert(rotor,true);
 }
 
 function gondolas(group, count) {
-  const body = new Parts(), glass = new Parts(), lights = new Parts();
-  const at = (y) => V(0, y, 0);
-  body.rod(0xffffff, at(-2.97), at(-2.24), .84, 10, true, 1.35);
-  body.rod(0xffffff, at(-1.19), at(-.83), 1.26, 10, true, .59);
-  body.rod(0xffffff, at(-2.27), at(-2.08), 1.18, 10, true);
-  glass.rod(0x214170, at(-2.1), at(-1.19), 1.065, 10);
-  glass.rod(0x4499c9, at(-1.56), at(-1.24), 1.072, 10);
-  glass.rod(ivory, at(-1.25), at(-1.14), 1.26, 10, true);
-  glass.rod(beam, at(-3.04), at(-2.95), .79, 10, true);
-  lights.rod(bulb, at(-2.35), at(-2.23), 1.15, 10);
-  for (let i = 0; i < 10; i++) {
-    const a = i * TAU / 10;
-    const x = 1.06 * Math.sin(a), z = 1.06 * Math.cos(a);
-    glass.rod(ivory, V(x, -2.08, z), V(x, -1.21, z), .049, 4);
+  const body=new Parts(),trim=new Parts(),glass=new Parts(),lights=new Parts();
+  // Extrude the same octagon as the interior. Each band is eight quads,
+  // so all forty neighbouring cabins can share a detailed silhouette.
+  function band(parts,color,base,top,r1,r2=r1){
+    const paint=new THREE.Color(color);
+    for(let i=0;i<8;i++){
+      const [x,z]=cabinOutline[i],[X,Z]=cabinOutline[(i+1)%8];
+      const a=V(x*r1,base,z*r1),b=V(x*r2,top,z*r2),c=V(X*r2,top,Z*r2),d=V(X*r1,base,Z*r1);
+      const n=b.clone().sub(a).cross(c.clone().sub(a)).normalize();
+      const j=parts.positions.length/3;
+      for(const v of [a,b,c,d]){
+        parts.positions.push(v.x,v.y,v.z);
+        parts.normals.push(n.x,n.y,n.z);
+        parts.rgb.push(paint.r,paint.g,paint.b);
+      }
+      parts.indices.push(j,j+1,j+2,j+2,j+3,j);
+    }
   }
-  for (const s of [-1, 1]) {
-    glass.rod(beam, V(.52 * s, -.96, .05), V(0, 0, .05), .08);
+  band(trim,beam,-3.04,-3.035,.001,.83);
+  band(trim,beam,-3.035,-2.97,.83,.86);
+  band(body,0xffffff,-2.97,-2.76,.86,1);
+  band(body,0xffffff,-2.76,-2.63,1);
+  band(lights,bulb,-2.63,-2.51,1);
+  band(body,0xffffff,-2.51,-2.46,1);
+  band(trim,ivory,-2.46,-2.41,1,.98);
+  band(glass,0x38516a,-2.41,-1.11,.98);
+  band(trim,ivory,-1.11,-1.05,.98,1.04);
+  band(body,0xffffff,-1.05,-.96,1.04);
+  band(body,0xffffff,-.96,-.77,1.04,.72);
+  band(trim,beam,-.77,-.768,.72,.001);
+  for(const [x,z] of cabinOutline){
+    trim.rod(beam,V(x*.98,-2.42,z*.98),V(x*.98,-1.09,z*.98),.066);
+    trim.rod(ivory,V(x*1.008,-2.42,z*1.008),V(x*1.008,-1.09,z*1.008),.043);
+  }
+  for(const s of [-1,1]){
+    trim.rod(beam,V(0,0,s*.46),V(0,0,s*.53),.26,12,true);
+    for(const side of [-1,1]){
+      trim.rod(beam,V(.48*side,-.8,s*.44),V(0,0,s*.48),.062);
+      trim.block(beam,.48*side,-.74,s*.44,.23,.11,.17);
+    }
   }
   const pods = body.insert(group, false, count);
   for (let i = 0; i < count; i++) pods.setColorAt(i, new THREE.Color(colors[i % colors.length]));
-  return [pods, glass.insert(group, false, count), lights.insert(group, true, count)];
+  const windows=glass.insert(group,false,count);
+  windows.material.onBeforeCompile=shader=>{
+    shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+      vec3 viewRay=normalize(vViewPosition);
+      vec3 ray=transformDirectionByInverseViewMatrix(reflect(-viewRay,normal),viewMatrix);
+      vec3 reflection=mix(vec3(.036,.055,.06),vec3(.23,.39,.52),smoothstep(-.07,.33,ray.y));
+      reflection+=vec3(.46,.33,.17)*exp(-12.*abs(ray.y-.073));
+      outgoingLight=.31*outgoingLight+reflection*(.57+.33*pow(1.-abs(dot(viewRay,normal)),2.));
+      #include <opaque_fragment>
+    `);
+  };
+  return [pods,trim.insert(group,false,count),windows,lights.insert(group,true,count)];
+}
+
+// Light the outer arc with small, depth-tested champagne and blush bulbs.
+// The soft aureole remains visible even when the glass pods are subpixel.
+function wheelLights(rotor){
+  const count=WHEEL.count*3,points=[],tones=[];
+  for(let i=0;i<count;i++){
+    const a=i*TAU/count;
+    points.push(Math.cos(a)*WHEEL.radius,Math.sin(a)*WHEEL.radius,3.14);
+    tones.push(i%3?0:1);
+  }
+  const geo=new THREE.BufferGeometry();
+  geo.setAttribute('position',new THREE.Float32BufferAttribute(points,3));
+  geo.setAttribute('rose',new THREE.Float32BufferAttribute(tones,1));
+  const strip=new THREE.Points(geo,new THREE.ShaderMaterial({
+    transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,
+    vertexShader:`
+      attribute float rose;varying float tint;
+      void main(){
+        vec4 p=modelViewMatrix*vec4(position,1.);
+        gl_Position=projectionMatrix*p;
+        gl_PointSize=clamp((9.+rose*9.)*215.*projectionMatrix[1][1]/max(-p.z,1.),1.,44.);
+        tint=rose;
+      }`,
+    fragmentShader:`
+      varying float tint;
+      void main(){
+        vec2 p=gl_PointCoord*2.-1.;
+        float d=length(p);
+        float h=exp(-d*5.)+.91*exp(-d*d*59.);
+        gl_FragColor=vec4(1.,.65-tint*.34,.24+tint*.14,h);
+        #include <colorspace_fragment>
+      }`
+  }));
+  strip.renderOrder=6;
+  rotor.add(strip);
 }
 
 export function makeWheel() {
   const group = new THREE.Group(), rotor = new THREE.Group();
+  const {hub,radius,count}=WHEEL;
+  group.name='Bay Wheel';
+  group.position.set(WHEEL.x,0,WHEEL.z);
   group.add(rotor);
-  rotor.position.y = 23;
-  const count = 20;
+  rotor.position.y = hub;
   wheelBase(group);
   rotatingRim(rotor, count);
-  marquee(rotor);
+  wheelLights(rotor);
   const cars = gondolas(group, count);
   const matrix = new THREE.Matrix4();
-  function update(seconds) {
-    rotor.rotation.z = seconds * TAU / 94;
-    for (let i = 0; i < count; i++) {
-      const a = rotor.rotation.z + TAU * i / count;
-      matrix.makeTranslation(18.7 * Math.cos(a), 23 + 18.7 * Math.sin(a), 0);
+  function update(angle,aboard) {
+    rotor.rotation.z = angle - Math.PI/2;
+    // The final instance at six o'clock is replaced by the interior cabin.
+    const visible=count-Number(!!aboard);
+    for (let i = 0; i < visible; i++) {
+      const a = angle + TAU * (i+1) / count;
+      matrix.makeTranslation(radius * Math.sin(a), hub - radius * Math.cos(a), WHEEL.deck);
       for (const mesh of cars) mesh.setMatrixAt(i, matrix);
     }
-    for (const mesh of cars) mesh.instanceMatrix.needsUpdate = true;
+    for (const mesh of cars) {mesh.count=visible;mesh.instanceMatrix.needsUpdate=true}
   }
   update(0);
   return {group, update};

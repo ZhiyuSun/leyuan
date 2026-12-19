@@ -1,9 +1,10 @@
 import * as T from 'three';
 import {finish as coat} from './finishes.js';
+import {TOWER_TOP} from './motion.js';
 
 // Distances are in metres, measured from the loading floor. The open side of
 // the U faces the water. No bracing runs across the passenger's line of sight.
-const front = -1.93, rear = 2.45, rail = 2.95, height = 610;
+const front = -1.93, rear = 2.45, rail = 2.95, height = TOWER_TOP+10;
 const white = 0xe6ecf3, red = 0xdf3034, orange = 0xff9130, steel = 0x7b92ad;
 const navy = 0x263450, dark = 0x121f37, alloy = 0xcfe3ed, amber = 0xffcc54;
 const V = T.Vector3;
@@ -58,7 +59,7 @@ function parts(parent) {
 // segments use the same lamp material as the running lights on the rails.
 function elevationPlate(p,side,y) {
   const pose=new T.Quaternion().setFromEuler(new T.Euler(-.99,-side*.28,0,'YXZ'));
-  const size=.76;
+  const size=y>=1000?.88:.76;
   const origin=new V(side*(rail-.93),y-(y>=300?1.74:0),front-.36);
   const face=(c,x,v,z,w,h,d,material)=>{
     const pos=new V(x,v,z).multiplyScalar(size).applyQuaternion(pose).add(origin);
@@ -78,7 +79,7 @@ function elevationPlate(p,side,y) {
   ];
   const digits=String(y);
   for (let n=0;n<digits.length;n++) {
-    const x=.159-(digits.length-1-n)*.246;
+    const x=digits.length===4?-.524+n*.24:.159-(digits.length-1-n)*.246;
     for(const seg of glyphs[Number(digits[n])]) {
       const [dx,dy]=segments[seg.charCodeAt(0)-97];
       face(0xfff4bb,x+dx,dy,.053,dx?.034:.145,dx?.116:.034,.012,light);
@@ -162,7 +163,7 @@ export function makeTower(scene) {
     box(white,0,y+10,rear,rail*2,.186,.174);
     brace(steel,[side*rail,y,rear],[-side*rail,y+10,rear],.135);
   }
-  for(let y=50;y<=600;y+=50) {
+  for(let y=50;y<=TOWER_TOP;y+=50) {
     const side=y%100? -1:1;
     elevationPlate(p,side,y);
     landing(p,-side,y-5);

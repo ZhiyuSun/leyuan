@@ -30,40 +30,78 @@ function layout(){
     });
   }
   function slope(y,angle){const p=knots.at(-1);line(84,y,p.z-(y-p.y)/Math.tan(angle*rad))}
-  arc(0,57,20);
-  slope(69-13*(1-Math.cos(57*rad)),57);
-  arc(57,0,-13);
+  // The climb and backwards-facing part of the plunge share a vertical
+  // plane. The 104° tangent points back under the crest before the pullout.
+  const roof=180, descent=-104, floor=1.8;
+  arc(0,68,28);
+  slope(roof-19*(1-Math.cos(68*rad)),68);
+  arc(68,0,-19);
   mark('crest');
-  arc(0,-76,-13);
-  slope(4+43*(1-Math.cos(76*rad)),-76);
-  arc(-76,0,43);
+  // Open the radius as the train gains speed. Approximate the centre of
+  // mass 4.5 m behind the nose while designing this part of the vertical
+  // profile. The speed solver below then samples all six cars exactly.
+  const summit=knots.at(-1),da=-descent*rad/1200;
+  let drop=0,advance=0;
+  piece(1200,t=>{
+    const a=-descent*rad*t-da/2;
+    const speedHead=3.3**2/G+2*drop-9*Math.sin(a);
+    const radius=Math.max(15,speedHead/(.74+Math.cos(a)));
+    drop+=radius*Math.sin(a)*da;
+    advance+=radius*Math.cos(a)*da;
+    return [84,roof-drop,summit.z-advance];
+  });
+  mark('under');
+  slope(floor+101*(1-Math.cos(descent*rad)),descent);
+  arc(descent,0,101);
   mark('valley');
-  const z=knots.at(-1).z-6;
-  line(84,4,z);
+  // Pass below traffic on the outbound leg. The same deck will be
+  // visible from overhead, through the roll, on the way back to the park.
+  line(84,floor,-325);mark('bridgeLow');
+  const z=-353;
+  line(84,floor,z);
   mark('loop');
-  // Teardrop loop. The broad entry carries the highest speed. The lateral
-  // shift separates entry and exit, with zero cross-slope at both ends.
+  // Teardrop loop, integrating R(a) = 54 + 28 cos(a) + 9 cos²(a).
+  // The sideways displacement separates the two near-vertical passes.
   const loop=t=>{
     const a=t*2*pi;
-    // Integrate the local radius R(a) = 24 + 10 cos(a) + 2.5 cos²(a).
     const c=Math.cos(a),s=Math.sin(a);
-    const h=24*(1-c)+5*s*s+2.5*(1-c**3)/3;
-    const advance=24*s+5*(a+s*c)+2.5*(s-s**3/3);
-    return [84-13*t**3*(10-15*t+6*t*t),4+h,z-advance];
+    const h=54*(1-c)+14*s*s+3*(1-c**3);
+    const advance=54*s+14*(a+s*c)+9*(s-s**3/3);
+    return [84-14*t**3*(10-15*t+6*t*t),floor+h,z-advance];
   };
-  piece(950,t=>loop(t/2));mark('loopTop');
-  piece(950,t=>loop(.5+t/2));mark('loopEnd');
-  const turnZ=z-10*pi-6;
-  line(71,4,turnZ);
-  piece(1900,t=>[17+54*Math.cos(pi*t),4+25*Math.sin(pi*t)**2,turnZ-54*Math.sin(pi*t)]);
+  piece(2100,t=>loop(t/2));mark('loopTop');
+  piece(2100,t=>loop(.5+t/2));mark('loopEnd');
+  const turnZ=-481;
+  line(70,floor,turnZ);
+  mark('wall');
+  // A pair of clothoid transitions spreads the bank over the approach
+  // to the far-side horseshoe and gives the centre a near-vertical wall.
+  const N=2100,turn=[],r=.12;
+  let x=0,along=0;
+  for(let i=0;i<N;i++){
+    const u=(i+.5)/N;
+    const blend=u<r?u*u/(2*r):u>1-r?1-r-(1-u)**2/(2*r):u-r/2;
+    const angle=pi*blend/(1-r);
+    x+=Math.sin(angle);along-=Math.cos(angle);
+    turn.push([x,along]);
+  }
+  const scale=107/x;
+  piece(N,t=>{
+    const [dx,dz]=turn[Math.round(t*N)-1];
+    return [70-dx*scale,floor+8*Math.sin(t*pi)**2,turnZ+dz*scale];
+  });
   mark('hills');
-  piece(1400,t=>[-37,4+21*Math.sin(pi*t)**2+t*t*(3-2*t),turnZ+(-103-turnZ)*t]);
+  const hill=t=>[-37,floor+53*Math.sin(pi*t)**2,turnZ+312*t];
+  piece(1600,t=>hill(t/2));mark('air');
+  piece(1600,t=>hill(.5+t/2));
+  mark('splash');
+  piece(720,t=>[-37,floor+(5-floor)*ease(t),-169+66*t]);
   mark('bend');
   piece(800,t=>[4-41*Math.cos(pi*t/2),5,-103+41*Math.sin(pi*t/2)]);
   mark('straight');
   line(42,5,-62);
   marks.brake=length-43;
-  marks.air=(marks.hills+marks.bend)/2;
+
   return {knots,length,marks};
 }
 
@@ -102,11 +140,12 @@ export function makeRoute(){
     const s=i*ds,remain=length-s;
     let q;
     if(s<m.crest+5.6){
-      q=Math.min(3.3*s,(6.5-1.65*ease((s-m.lift+13)/13)-1.55*ease((s-m.crest+9)/14))**2);
+      const chain=6.5+6.3*ease((s-m.lift)/44)-9.5*ease((s-m.crest+38)/42);
+      q=Math.min(3.3*s,chain*chain);
     }else{
-      const drag=s<m.loopEnd?.00074:.0023;
+      const drag=s<m.loopEnd?.00074:s<m.hills?.00185:.00119;
       q=v[i-1]**2*(1-drag*ds)+2*G*(massY[i-1]-massY[i%count])-.24*ds;
-      if(remain<98)q=Math.min(q,17**2+5.4*(remain-43));
+      if(remain<165)q=Math.min(q,17**2+10.8*(remain-43));
       if(remain<=43)q=Math.min(17**2,3.2**2+9.6*Math.max(0,remain-13.95));
       if(remain<4.3)q=Math.min(q,2.4*remain);
     }
@@ -117,7 +156,7 @@ export function makeRoute(){
     const s=i*ds;
     // Through both verticals use a fixed transverse reference. A world-up
     // lookAt would flip the rider twice and erase the actual inversion.
-    if(s>=m.loop-6&&s<=m.loopEnd+6)return new Vector3(1,0,0).projectOnPlane(tangent[i]).normalize();
+    if(s>=m.crest-6&&s<=m.loopEnd+6)return new Vector3(1,0,0).projectOnPlane(tangent[i]).normalize();
     return tangent[i].clone().cross(new Vector3(0,1,0)).normalize();
   });
   const force=table(i=>curvature[i].clone().multiplyScalar(v[i]**2/G).add(new Vector3(0,1,0)));
@@ -130,7 +169,8 @@ export function makeRoute(){
   const side=table(i=>{
     let angle=0;
     for(let k=-65;k<=65;k++)angle+=bank[wrap(i+k)]*(66-Math.abs(k));
-    return baseSide[i].clone().applyAxisAngle(tangent[i],angle/(66*66));
+    const roll=2*pi*ease((i*ds-m.air+57)/114);
+    return baseSide[i].clone().applyAxisAngle(tangent[i],angle/(66*66)+roll);
   });
 
   function at(distance){

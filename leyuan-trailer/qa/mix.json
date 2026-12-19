@@ -1,0 +1,168 @@
+{
+  "duration": 36,
+  "sample_rate": 48000,
+  "samples_per_channel": 1728000,
+  "loudnorm": {
+    "i": -15.02,
+    "tp": -2.11,
+    "lra": 6.6,
+    "thresh": -25.14
+  },
+  "max_reduction_db": -1.25,
+  "lr_correlation": 0.769,
+  "rms_dbfs": [
+    {
+      "id": "flyby",
+      "from": 0,
+      "to": 3.75,
+      "music": -27.3,
+      "effects": -27.02,
+      "riders": -173.95,
+      "master": -22.54
+    },
+    {
+      "id": "catch",
+      "from": 3.75,
+      "to": 4.5,
+      "music": -27.03,
+      "effects": -24.39,
+      "riders": -30.24,
+      "master": -20.07
+    },
+    {
+      "id": "drop",
+      "from": 4.5,
+      "to": 7.5,
+      "music": -18.59,
+      "effects": -24.37,
+      "riders": -21.78,
+      "master": -14.62
+    },
+    {
+      "id": "crest",
+      "from": 7.5,
+      "to": 9,
+      "music": -31.28,
+      "effects": -29.04,
+      "riders": -34.6,
+      "master": -24.43
+    },
+    {
+      "id": "plunge",
+      "from": 9,
+      "to": 11.5,
+      "music": -17.01,
+      "effects": -26.43,
+      "riders": -21.09,
+      "master": -13.82
+    },
+    {
+      "id": "bridge",
+      "from": 11.5,
+      "to": 13.5,
+      "music": -16.73,
+      "effects": -24.76,
+      "riders": -26.48,
+      "master": -14.34
+    },
+    {
+      "id": "roll",
+      "from": 13.5,
+      "to": 15.5,
+      "music": -17.16,
+      "effects": -26.04,
+      "riders": -23.52,
+      "master": -14.29
+    },
+    {
+      "id": "spray",
+      "from": 15.5,
+      "to": 17,
+      "music": -17.78,
+      "effects": -22.94,
+      "riders": -31.37,
+      "master": -14.97
+    },
+    {
+      "id": "pass",
+      "from": 17,
+      "to": 19.5,
+      "music": -16.79,
+      "effects": -23.04,
+      "riders": -21.78,
+      "master": -13.56
+    },
+    {
+      "id": "inversion",
+      "from": 19.5,
+      "to": 22,
+      "music": -22.7,
+      "effects": -30.66,
+      "riders": -33.54,
+      "master": -20.16
+    },
+    {
+      "id": "corridor",
+      "from": 22,
+      "to": 23.5,
+      "music": -28.04,
+      "effects": -26.42,
+      "riders": -106.94,
+      "master": -22.6
+    },
+    {
+      "id": "hands",
+      "from": 23.5,
+      "to": 25,
+      "music": -28.5,
+      "effects": -22.85,
+      "riders": -31.1,
+      "master": -19.72
+    },
+    {
+      "id": "bats",
+      "from": 25,
+      "to": 26,
+      "music": -33.35,
+      "effects": -24.96,
+      "riders": -54.96,
+      "master": -22.64
+    },
+    {
+      "id": "gate",
+      "from": 26,
+      "to": 27.5,
+      "music": -26.74,
+      "effects": -23.31,
+      "riders": -34.12,
+      "master": -19.98
+    },
+    {
+      "id": "approach",
+      "from": 27.5,
+      "to": 28.5,
+      "music": -30.77,
+      "effects": -20.09,
+      "riders": -71.27,
+      "master": -18.24
+    },
+    {
+      "id": "wheel",
+      "from": 28.5,
+      "to": 30.5,
+      "music": -21.13,
+      "effects": -34.55,
+      "riders": -122.09,
+      "master": -19.19
+    },
+    {
+      "id": "wish",
+      "from": 30.5,
+      "to": 36,
+      "music": -21.55,
+      "effects": -30.8,
+      "riders": -180.0,
+      "master": -19.41
+    }
+  ]
+}
